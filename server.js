@@ -11,11 +11,14 @@ const FICHIERS = {
   '/index.html': ['index.html', 'text/html'],
   '/story.js': ['story.js', 'text/javascript'],
   '/net.js': ['net.js', 'text/javascript'],
+  '/world.js': ['world.js', 'text/javascript'],
 };
 
 const server = http.createServer((req, res) => {
-  const f = FICHIERS[req.url.split('?')[0]];
-  if (!f) { res.writeHead(404); return res.end('Introuvable'); }
+  const url = req.url.split('?')[0];
+  const voix = url.match(/^\/voix\/([a-z0-9]+\.mp3)$/);
+  const f = voix ? ['voix/' + voix[1], 'audio/mpeg'] : FICHIERS[url];
+  if (!f || !fs.existsSync(path.join(__dirname, 'public', f[0]))) { res.writeHead(404); return res.end('Introuvable'); }
   res.writeHead(200, { 'Content-Type': f[1] + '; charset=utf-8', 'Cache-Control': 'no-cache' });
   fs.createReadStream(path.join(__dirname, 'public', f[0])).pipe(res);
 });

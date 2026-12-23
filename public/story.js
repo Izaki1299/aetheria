@@ -18,7 +18,7 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 #quest{position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:min(380px,calc(100% - 450px));min-width:190px;background:var(--panel);border-left:3px solid var(--gold);border-radius:8px;padding:6px 12px;font-size:.8rem;text-align:center}
 #quest b{color:var(--gold);display:block}
 #quest button{font-size:.7rem;padding:4px 8px;margin-top:4px}
-#bossbar{position:absolute;top:92px;left:50%;transform:translateX(-50%);width:min(520px,60%);text-align:center;font:700 1rem Cinzel,serif;text-shadow:0 2px 6px #000}
+#bossbar{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:min(520px,60%);text-align:center;font:700 1rem Cinzel,serif;text-shadow:0 2px 6px #000}
 #bossbar i{display:block;height:14px;margin-top:4px;background:#000a;border:2px solid #ffd27a;border-radius:8px;overflow:hidden}
 #bossbar i s{display:block;height:100%;background:linear-gradient(90deg,#7a1cff,#ff3a6a)}
 #credits{position:absolute;inset:0;z-index:20;background:#05060f;overflow:hidden;text-align:center}
@@ -44,17 +44,9 @@ const colliders=[];
 const stoneW=mat(0xb8b0a0,{roughness:.9,map:grain}),plaster=mat(0xe9dcc0,{roughness:.95,map:grain}),wood=mat(0x5a3b26,{roughness:.9,map:grain});
 const roofs=[0x8a2f3a,0x2f4f8a,0x3f6a4a].map(c=>mat(c,{roughness:.7,map:grain,flatShading:true}));
 const winM=mat(0xffd890,{emissive:0xffb040,emissiveIntensity:1.1}),darkStone=mat(0x2b2535,{roughness:.85,map:grain});
-function house(x,z,rot,i){const g=new THREE.Group();g.position.set(x,H(x,z)-.2,z);g.rotation.y=rot;scene.add(g);
-  mesh(box(7,.6,6),stoneW,0,.3,0,g);mesh(box(6.4,3.8,5.4),plaster,0,2.4,0,g);
-  for(const sx of[-3.2,0,3.2])mesh(box(.28,3.8,.12),wood,sx,2.4,2.72,g);
-  mesh(box(6.5,.28,.14),wood,0,4.2,2.72,g);
-  const roof=mesh(new THREE.ConeGeometry(5.2,3,4),roofs[i%3],0,5.8,0,g);roof.rotation.y=Math.PI/4;roof.scale.z=.85;
-  mesh(box(1.2,2.2,.14),wood,0,1.6,2.75,g);for(const sx of[-2,2]){mesh(box(1.2,1.1,.1),winM,sx,2.6,2.74,g);mesh(box(.1,1.1,.14),wood,sx,2.6,2.76,g);mesh(box(1.5,.18,.3),wood,sx,1.95,2.82,g)}
-  mesh(box(.8,2,.8),stoneW,1.8,6,-1,g);colliders.push([x,z,3.9])}
 function tower(x,z,r,h,m,cap){const y=H(x,z)-.5;mesh(cyl(r*.85,r,h,16),m,x,y+h/2,z);mesh(new THREE.ConeGeometry(r*1.25,r*2.2,16),cap,x,y+h+r*1.1,z);mesh(cyl(r*1.05,r*1.05,.8,16),m,x,y+h,z);
   for(let i=1;i<4;i++)for(let k=0;k<4;k++){const a=k*1.57+i*.4,rr=r*(1-.15*i/4)+.02;const w=mesh(box(.5,1.1,.12),winM,x+Math.sin(a)*rr,y+h*i/4,z+Math.cos(a)*rr);w.rotation.y=a}colliders.push([x,z,r+.4])}
 function lamp(x,z){const y=H(x,z);mesh(cyl(.08,.12,3,8),wood,x,y+1.5,z);mesh(ball(.28),winM,x,y+3.1,z)}
-[[-22,38,1.1],[-28,58,1.6],[-16,76,2.5],[14,78,-2.6],[29,60,-1.7],[23,39,-1.1]].forEach((v,i)=>house(...v,i));
 for(let i=0;i<5;i++){lamp(-6,22+i*13);lamp(6,22+i*13)}
 {const y=H(0,56);mesh(cyl(4,4.3,.9,24),stoneW,0,y+.4,56);mesh(cyl(3.4,3.4,.2,24),mat(0x2aa8d8,{roughness:.1,metalness:.3}),0,y+.82,56);mesh(cyl(.6,.9,3,12),stoneW,0,y+2,56);mesh(new THREE.OctahedronGeometry(.9),glow(0x7ff6ff,1.4),0,y+4.4,56);colliders.push([0,56,4.4])}
 tower(-40,88,4,20,stoneW,roofs[1]);tower(40,88,4,20,stoneW,roofs[1]);
@@ -97,36 +89,37 @@ for(const k of['head','armL','armR'])CAST.hero[k]={head,armL,armR}[k];
 /* ---------- script ---------- */
 const L=(who,text)=>[who,text];
 const talk=(npc,lines)=>({type:'talk',npc,lines});
+const boss=(o,intro,last)=>Object.assign(o,{intro,last});
 const ACTS=[
-{t:'Acte I',n:'Le sanctuaire se fissure',steps:[
-  talk('elya',[L('elya','Lyséa… tu es enfin réveillée. Regarde le ciel : la nuit ronge l\'aurore depuis trois jours.'),L('hero','Trois jours ? La dernière chose dont je me souviens, c\'est un chant… puis le noir.'),L('elya','C\'était Noctharion, le Dévoreur d\'aurore. Il a brisé le sceau et il veut avaler la lumière de Genaetheria.'),L('hero','Alors je l\'en empêcherai. Dis-moi par où commencer.'),L('elya','Ses ombres rampent déjà autour du sanctuaire. Chasse-les, avant qu\'elles n\'atteignent le village.')]),
-  {type:'kill',text:'Chasse les ombres près du sanctuaire',list:[['slime',-30,12],['slime',34,8],['follet',-36,-18],['slime',38,-22],['follet',0,-44]]},
-  talk('elya',[L('elya','Tu n\'as rien perdu de ta force. Écoute : quatre sceaux élémentaires retiennent encore la porte de sa citadelle.'),L('hero','Et s\'il les détruit ?'),L('elya','Alors il n\'y aura plus de matin. La sentinelle Kaëla garde le premier, aux Pics enneigés.')])]},
-{t:'Acte II',n:'Le givre qui ne fond pas',steps:[
-  talk('kaela',[L('kaela','Halte. Personne ne monte plus ici. Le Colosse Hrimnir a perdu l\'esprit.'),L('hero','Elya m\'envoie. J\'ai besoin du sceau de givre.'),L('kaela','Hrimnir l\'a avalé. Il protégeait ces montagnes… et la nuit s\'est glissée dans son cœur.'),L('hero','Je vais le libérer.'),L('kaela','Frappe quand il lève les bras. Et saute par-dessus ses ondes de choc.')])
-  ,{type:'mini',text:'Libère Hrimnir, le colosse de givre',name:'Hrimnir',model:'yeti',at:[-485,-395],hp:90,attacks:['wave','volley'],color:0x8fe0ff},
-  talk('kaela',[L('kaela','Il respire… Il me reconnaît. Merci, Lyséa.'),L('kaela','Prends le sceau. Sa magie fera rebondir tes traits d\'un ennemi à l\'autre.'),L('hero','Un tir ricochet. Je sens que ça va me servir.')])],unlock:'ricochet'},
-{t:'Acte III',n:'Les eaux muettes',steps:[
-  talk('ondine',[L('ondine','Tu entends ? Rien. Le lac chantait pour moi chaque soir… et il s\'est tu.'),L('hero','La nuit est arrivée jusqu\'ici ?'),L('ondine','Elle a réveillé le Léviathan. C\'était mon ami, avant qu\'il n\'oublie mon nom.'),L('hero','Alors on va le lui rappeler.')]),
-  {type:'mini',text:'Apaise le Léviathan d\'azur',name:'Léviathan d\'azur',model:'serpent',at:[520,-292],hp:120,attacks:['volley','meteor'],color:0x40d0ff},
-  talk('ondine',[L('ondine','Écoute… le lac recommence à chanter.'),L('ondine','Voici le sceau des marées. Il porte la foudre qui dort au fond de l\'eau.')])],unlock:'chaine'},
-{t:'Acte IV',n:'La forêt qui pleure',steps:[
-  talk('nyx',[L('nyx','Encore une héroïne. La dernière a fini en engrais pour champignons.'),L('hero','Charmant. Je cherche le sceau sylvestre.'),L('nyx','La Reine des spores le porte en couronne. Elle pleure des nuits entières, et ses larmes empoisonnent les racines.'),L('nyx','Fais-la taire, et peut-être que je te croirai.')]),
-  {type:'mini',text:'Affronte la Reine des spores',name:'Reine des spores',model:'champi',at:[-482,335],hp:150,attacks:['volley','wave','meteor'],color:0xb060ff},
-  talk('nyx',[L('nyx','Hm. Tu es toujours debout.'),L('nyx','Le sceau est à toi. Il appelle les étoiles quand le ciel les oublie.'),L('nyx','Et Lyséa… reviens vivante. J\'ai dit ça une fois, n\'en profite pas.')])],unlock:'etoiles'},
-{t:'Acte V',n:'Le cœur de braise',steps:[
-  talk('rhea',[L('rhea','Vite ! Le volcan s\'emballe. Ignar, le golem de magma, martèle le dernier sceau.'),L('hero','S\'il cède, la citadelle s\'ouvre ?'),L('rhea','En grand. Et Noctharion sortira quand il voudra.'),L('hero','Alors il n\'aura pas ce plaisir.')]),
-  {type:'mini',text:'Arrête Ignar avant qu\'il ne brise le sceau',name:'Ignar',model:'magma',at:[482,378],hp:190,attacks:['wave','meteor','volley'],color:0xff6a20},
-  talk('rhea',[L('rhea','Tu l\'as fait ! Le sceau de braise… il forme un bouclier autour de toi.'),L('elya','Lyséa, les quatre sceaux sont réunis. La porte de la citadelle vient de s\'ouvrir, au nord du sanctuaire.'),L('hero','Que tout Genaetheria allume ses lampes. Je vais le chercher.')])],unlock:'bouclier'},
-{t:'Acte final',n:'L\'aurore ou la nuit',steps:[
-  {type:'final',text:'Affronte Noctharion dans sa citadelle'},
-  talk('elya',[L('elya','Regarde… le soleil.'),L('hero','Il est magnifique. J\'avais presque oublié.'),L('elya','Kaëla, Ondine, Nyx, Rhéa : elles t\'attendent toutes au village.'),L('hero','Alors rentrons. Genaetheria a une fête à préparer.')]),
+{t:'Acte I',n:'La nuit qui frappe à la porte',steps:[
+  talk('elya',[L('elya','Lyséa… tu ouvres enfin les yeux. Tu dormais au pied de l\'autel depuis que le ciel s\'est fendu.'),L('hero','Je me souviens d\'une voix. Elle m\'appelait par mon nom, et elle avait l\'air de souffrir.'),L('elya','Écoute-moi bien. Il y a mille ans, Aetheria avait un jour et une nuit. Puis les hommes ont pris peur du noir.'),L('elya','Les premières Veilleuses ont enchaîné le gardien de la nuit, Noctharion, sous quatre sceaux. Depuis, l\'aurore ne s\'éteint jamais.'),L('hero','Et les sceaux cèdent.'),L('elya','Oui. Ta mère les a tenus jusqu\'à son dernier souffle. Aujourd\'hui, c\'est toi la Veilleuse.'),L('hero','Alors je les réparerai. Comme elle.'),L('elya','Commence par ces ombres. Elles s\'approchent du village.')]),
+  {type:'kill',text:'Protège le village des ombres',list:[['slime',-30,12],['slime',34,8],['follet',-36,-18],['slime',38,-22],['follet',0,-44]]},
+  talk('elya',[L('elya','Tu te bats comme elle. Mais ces créatures ne sont que les miettes d\'un cauchemar.'),L('hero','Elles fuyaient quelque chose, Elya. Elles avaient peur.'),L('elya','Peur ? … Va aux Pics enneigés. La sentinelle Kaëla garde le premier sceau.')])]},
+{t:'Acte II',n:'Le premier mensonge',steps:[
+  talk('kaela',[L('kaela','La fille d\'Aline. Tu as son regard. Elle aussi voulait tout savoir.'),L('hero','Je viens renforcer le sceau du givre.'),L('kaela','Il n\'y a plus de sceau. Le colosse Hrimnir l\'a avalé pour le protéger, et la chaîne lui a gelé le cœur.'),L('hero','La chaîne ? Un sceau ne devrait pas faire de mal.'),L('kaela','Celui-là, si. Sauve-le. Les questions viendront après.')]),
+  boss({type:'mini',text:'Libère Hrimnir, le colosse de givre',name:'Hrimnir',title:'Le colosse au cœur gelé',model:'yeti',at:[-485,-395],hp:90,attacks:['wave','volley'],color:0x8fe0ff},['QUI… MARCHE… SUR MA NEIGE ?','FROID ! LA CHAÎNE… BRÛLE DE FROID !'],'…merci… petite flamme…'),
+  talk('kaela',[L('kaela','Il respire. Prends ce fragment, sa magie fera rebondir tes traits d\'un ennemi à l\'autre.'),L('hero','Il a dit que la chaîne le brûlait. D\'où vient-elle, cette chaîne ?'),L('kaela','Elle part de la citadelle. Elle est attachée à Noctharion… et elle le brûle aussi.')])],unlock:'ricochet'},
+{t:'Acte III',n:'La berceuse oubliée',steps:[
+  talk('ondine',[L('ondine','Autrefois, quand la nuit tombait, le lac chantait pour endormir les enfants.'),L('hero','Et maintenant ?'),L('ondine','Sans nuit, plus de sommeil profond, plus de rêves. Le Léviathan n\'a pas dormi depuis mille ans.'),L('ondine','Sa fatigue est devenue de la rage. Si tu peux, ne le tue pas.'),L('hero','Je vais lui offrir un peu de repos.')]),
+  boss({type:'mini',text:'Apaise le Léviathan d\'azur',name:'Léviathan d\'azur',title:'Celui qui ne dort jamais',model:'serpent',at:[520,-292],hp:120,attacks:['volley','meteor'],color:0x40d0ff},['SSSSOMMEIL… ON M\'A VOLÉ LE SSSOMMEIL…','TAIS TA LUMIÈRE ! ELLE ME BRÛLE LES YEUX !'],'…la nuit… elle est si douce…'),
+  talk('ondine',[L('ondine','Il dort. Regarde comme il sourit.'),L('hero','La nuit n\'était pas un monstre. Elle nous manquait.'),L('ondine','Prends le sceau des marées. Et va voir Nyx : elle, elle n\'a jamais cru la légende.')])],unlock:'chaine'},
+{t:'Acte IV',n:'Ce que cachent les racines',steps:[
+  talk('nyx',[L('nyx','La petite Veilleuse vient réparer les chaînes. Comme c\'est attendrissant.'),L('hero','Je commence à douter qu\'il faille les réparer.'),L('nyx','Oh ? Alors écoute. Noctharion n\'a jamais attaqué personne. Il a été enchaîné pendant qu\'il endormait le monde.'),L('nyx','Ta mère l\'avait compris. Elle voulait le libérer. Elle n\'en a pas eu le temps.'),L('hero','… Pourquoi personne ne me l\'a dit ?'),L('nyx','Parce que mille ans de peur, ça ne s\'avoue pas. La Reine des spores garde ses dernières paroles. Va les chercher.')]),
+  boss({type:'mini',text:'Affronte la Reine des spores',name:'Reine des spores',title:'La mémoire empoisonnée',model:'champi',at:[-482,335],hp:150,attacks:['volley','wave','meteor'],color:0xb060ff},['HIHIHI… ENCORE UNE QUI VEUT SE SOUVENIR…','LES SOUVENIRS FONT MAL ! GARDE-LES DANS LA TERRE !'],'…elle a dit… « pardonne-nous »…'),
+  talk('nyx',[L('nyx','« Pardonne-nous. » C\'est ce que ta mère a murmuré à travers le sceau.'),L('hero','Alors c\'est ce que j\'irai lui dire.'),L('nyx','Il ne t\'entendra pas. La douleur a mangé sa raison. Il faudra d\'abord briser sa colère.')])],unlock:'etoiles'},
+{t:'Acte V',n:'La dernière chaîne',steps:[
+  talk('rhea',[L('rhea','Le volcan gronde. Le golem Ignar tire sur la dernière chaîne pour la maintenir.'),L('rhea','Les anciens l\'ont fabriqué pour ça : ne jamais lâcher.'),L('hero','Et si la chaîne casse, Noctharion sera libre.'),L('rhea','Libre et fou de douleur. Tu es sûre de toi ?'),L('hero','Ma mère l\'était.')]),
+  boss({type:'mini',text:'Brise la garde d\'Ignar',name:'Ignar',title:'Le geôlier de braise',model:'magma',at:[482,378],hp:190,attacks:['wave','meteor','volley'],color:0xff6a20},['ORDRE : NE JAMAIS LÂCHER. ORDRE : BRÛLER.','LA CHAÎNE EST MA VIE ! RECULE !'],'…ordre… terminé… je peux… me reposer…'),
+  talk('rhea',[L('rhea','La dernière chaîne est tombée. Ce bouclier était dans son cœur, il te protégera.'),L('elya','Lyséa ! La citadelle s\'est ouverte au nord du sanctuaire. Pardonne-moi… je savais, et j\'avais peur.'),L('hero','Moi aussi, j\'ai peur. J\'y vais quand même.')])],unlock:'bouclier'},
+{t:'Acte final',n:'La paix de la nuit',steps:[
+  boss({type:'final',text:'Calme la colère de Noctharion'},['MILLE ANS. MILLE ANS SANS FERMER LES YEUX.','VOUS AVEZ VOULU LE JOUR ÉTERNEL… JE VAIS VOUS LE REPRENDRE TOUT ENTIER !','VEILLEUSE… TU PORTES L\'ODEUR DE CELLE QUI ME CHANTAIT PARDON. PROUVE-LE !'],'…tu es venue… jusqu\'au bout…'),
+  talk('elya',[L('hero','Noctharion, pardonne-nous. Reprends la nuit. Nous n\'avons plus peur.'),L('elya','Regarde… le soleil se couche. Je ne l\'avais jamais vu.'),L('hero','Et là-haut, ce sont des étoiles. Ma mère m\'en parlait.'),L('elya','Ce soir, tout Aetheria va dormir. Et demain, il y aura un vrai matin.'),L('hero','Alors rentrons. Le village nous attend.')]),
   {type:'credits'}]}];
 
 /* ---------- cinématiques ---------- */
 let cine=null,banner=null;
 function titleCard(sub,title,then){if(banner)banner.remove();banner=gEl('div',{id:'card',className:'on'});gEl('div',{textContent:sub},banner);gEl('h1',{textContent:title},banner);sfx('victory');const c=banner;setTimeout(()=>{c.remove();if(then&&story.on)then()},3500)}
-function voice(who,text){try{speechSynthesis.cancel();if(look.voice||look.fx)return;const u=new SpeechSynthesisUtterance(text);u.lang='fr-FR';u.pitch=CAST[who].pitch;u.rate=1.02;speechSynthesis.speak(u)}catch(e){}}
+function voice(who,text){if(window.speak)speak(who,text,`a${story.a+1}s${story.s+1}l${cine.i+1}`,CAST[who].pitch)}
 function freeze(on){window.cine=on;$('game').classList.toggle('incine',on);for(const k in keys)keys[k]=0;joy.x=joy.y=0;
   if(on){for(const b of foes.splice(0)){scene.remove(b.m)}}}
 function dialogue(npc,lines,done){
@@ -145,7 +138,7 @@ function dialogue(npc,lines,done){
     const[who,line]=d.lines[d.i];d.n=0;d.t=0;d.name.textContent=CAST[who].n;d.text.textContent='';voice(who,line)};
   root.onclick=()=>cine&&cine.next();skip.onclick=e=>{e.stopPropagation();endDialogue()};
   cine.next()}
-function endDialogue(){if(!cine)return;const d=cine;cine=null;d.root.remove();try{speechSynthesis.cancel()}catch(e){}
+function endDialogue(){if(!cine)return;const d=cine;cine=null;d.root.remove();if(window.hush)hush();
   faceM.map=faceT;CAST[d.npc].mat.map=CAST[d.npc].faces.base;freeze(false);yaw=Math.PI;d.done()}
 addEventListener('keydown',e=>{if(cine&&(e.code==='Space'||e.code==='Enter')){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)cine.next()}},true);
 const camT=new THREE.Vector3(),look_=new THREE.Vector3();
@@ -204,16 +197,16 @@ function makeTitan(){const g=new THREE.Group();
   const light=new THREE.PointLight(0xa040ff,2.5,90);light.position.set(0,15,9);g.add(light);
   return{g,core,rings,head:headG_,arms,wings:wingsT}}
 
-function makeBoss(o,cfg){o.name=cfg.name;o.hp=o.max=cfg.hp;o.big=true;o.water=false;o.shoot=0;
+function makeBoss(o,cfg){o.name=cfg.name;o.cfg=cfg;o.met=false;o.phase=0;o.hp=o.max=cfg.hp;o.big=true;o.water=false;o.shoot=0;
   Object.assign(o,{attacks:cfg.attacks,color:cfg.color,acd:2.5,ai:0,boss:true});story.boss=o;o.bar.visible=false;
-  o.onDeath=()=>{o.dead=1e9;story.boss=null;spark(o.m.position.clone().setY(o.m.position.y+4),cfg.color,160,26,1.6,3);sfx('victory');reward(o.titan?25:8,o.titan?600:200);
-    for(const w of waves.splice(0))scene.remove(w.m);for(const w of meteors.splice(0))scene.remove(w.m,w.rock);setTimeout(()=>{if(story.on)nextStep()},2600)};
+  o.onDeath=()=>{o.dead=1e9;story.boss=null;o.m.visible=true;reward(o.titan?25:8,o.titan?600:200);
+    for(const w of waves.splice(0))scene.remove(w.m);for(const w of meteors.splice(0))scene.remove(w.m,w.rock);bossDeath(o,()=>{if(story.on)nextStep()})};
   return o}
 function spawnMini(s){const o=spawn(s.model,...s.at);o.m.scale.setScalar(1.7);o.r*=1.7;o.speed=Math.max(3,o.speed*.8);o.dmg*=.8;return makeBoss(o,s)}
 function spawnFinal(){const t=makeTitan(),x=ARENA.x,z=ARENA.z-22;t.g.position.set(x,H(x,z),z);scene.add(t.g);
   const bar={scale:{x:1},visible:false};
   const o={type:'titan',shape:'golem',titan:t,story:true,m:t.g,skin:new THREE.Group(),spin:[],flap:[],bar,w:1,x,z,hx:x,hz:z,r:8,speed:0,dmg:20,hover:0,t:0,dead:0,cd:0};
-  slimes.push(o);story.enemies.push(o);return makeBoss(o,{name:'Noctharion, Dévoreur d\'aurore',hp:600,attacks:['volley','wave','meteor','spiral'],color:0xb050ff})}
+  slimes.push(o);story.enemies.push(o);return makeBoss(o,{name:'Noctharion, gardien de la nuit',title:'Le dieu enchaîné',intro:current().intro,last:current().last,hp:600,attacks:['volley','wave','meteor','spiral'],color:0xb050ff})}
 
 /* ---------- attaques des boss ---------- */
 const waves=[],meteors=[];
@@ -228,7 +221,9 @@ function bossAttack(o){const p=hero.position,hot=o.hp<o.max*.34?2:o.hp<o.max*.67
       const m=mesh(new THREE.RingGeometry(3,3.6,40),new THREE.MeshBasicMaterial({color:0xff2a50,transparent:true,side:THREE.DoubleSide,depthWrite:false}),x,y+.25,z);m.rotation.x=-Math.PI/2;m.castShadow=false;
       const rock=mesh(new THREE.OctahedronGeometry(1.3),glow(o.color,1.8),x,y+40,z);meteors.push({m,rock,x,y,z,t:-i*.12})}}}
 function bossTick(dt){const o=story.boss,p=hero.position;
-  if(o&&!o.dead){const d=Math.hypot(p.x-o.x,p.z-o.z),reach=o.titan?85:40;
+  if(o&&!o.dead&&!window.cine){const d=Math.hypot(p.x-o.x,p.z-o.z),reach=o.titan?85:40;
+    if(!o.met&&d<(o.titan?60:30)){o.met=true;bossIntro(o);return}
+    const ph=o.hp<o.max*.34?2:o.hp<o.max*.67?1:0;if(ph>o.phase){o.phase=ph;bossRage(o);return}
     if(d<reach){o.acd-=dt;if(o.acd<0){o.acd=(o.titan?3:3.4)-(o.hp<o.max*.34?1:0);bossAttack(o)}}
     else o.hp=Math.min(o.max,o.hp+o.max*.04*dt);
     if(o.titan){const t=o.titan;t.roar=Math.max(0,(t.roar||0)-dt);t.g.rotation.y+=(Math.atan2(p.x-o.x,p.z-o.z)-t.g.rotation.y)*Math.min(1,dt*1.5);
@@ -300,16 +295,16 @@ function storyStart(fresh){
   if(fresh||story.a>=ACTS.length){story.a=0;story.s=0;saveStory()}
   initAudio();start(true);story.on=true;hp=maxHp();hero.position.set(0,H(0,3),3);yaw=Math.PI;
   if(!story.s)showAct();else{enterStep();say('Reprise de l\'aventure. Suis la lumière dorée.')}}
-function storyStop(){story.on=false;clearStory();if(cine){const d=cine;cine=null;d.root.remove();faceM.map=faceT}freeze(false);if(banner)banner.remove();try{speechSynthesis.cancel()}catch(e){}marker.visible=false;quest.hidden=bossbar.hidden=true}
+function storyStop(){story.on=false;clearStory();if(cine){const d=cine;cine=null;d.root.remove();faceM.map=faceT}freeze(false);if(banner)banner.remove();if(window.hush)hush();marker.visible=false;quest.hidden=bossbar.hidden=true}
 window.onDefeat=()=>{const o=story.boss;if(!story.on||!o)return;o.hp=o.max;o.acd=3;for(const w of waves.splice(0))scene.remove(w.m);for(const w of meteors.splice(0))scene.remove(w.m,w.rock);
   const z=o.z+(o.titan?62:30);hero.position.set(o.x,H(o.x,z),z);yaw=Math.PI;say(`${o.name} t'a vaincue. Relève-toi !`)};
 
 function credits(){freeze(true);const root=gEl('div',{id:'credits'}),roll=gEl('div',{className:'roll'},root);
   gEl('h1',{textContent:'Aetheria'},roll);gEl('p',{textContent:'Les îles d\'aurore'},roll);
   gEl('h2',{textContent:'Un jeu'},roll);gEl('strong',{textContent:'Fait par Kori, Nines et Hatsuki'},roll);
-  for(const[h,v]of[['Héroïne','Lyséa'],['Les gardiennes','Elya · Kaëla · Ondine · Nyx · Rhéa'],['Les âmes libérées','Hrimnir · Léviathan d\'azur · Reine des spores · Ignar'],['Le Dévoreur d\'aurore','Noctharion'],['Kori, Nines et Hatsuki','Merci d\'avoir sauvé Genaetheria'],['Fin','L\'aurore est revenue']]){gEl('h2',{textContent:h},roll);gEl('strong',{textContent:v},roll)}
+  for(const[h,v]of[['Héroïne','Lyséa'],['Les gardiennes','Elya · Kaëla · Ondine · Nyx · Rhéa'],['En mémoire','Aline, la Veilleuse'],['Les âmes libérées','Hrimnir · Léviathan d\'azur · Reine des spores · Ignar'],['Le gardien de la nuit','Noctharion'],['Kori, Nines et Hatsuki','Merci d\'avoir rendu la nuit à Aetheria'],['Fin','Bonne nuit, Aetheria']]){gEl('h2',{textContent:h},roll);gEl('strong',{textContent:v},roll)}
   const b=gEl('button',{textContent:'Retour au monde'},root);
-  b.onclick=()=>{root.remove();storyStop();story.a=ACTS.length;story.s=0;saveStory();hero.position.set(0,H(0,3),3);say('Genaetheria est sauvée. Explore librement.')}}
+  b.onclick=()=>{root.remove();storyStop();story.a=ACTS.length;story.s=0;saveStory();hero.position.set(0,H(0,3),3);say('Aetheria est en paix. Explore librement.')}}
 
 /* ---------- menu ---------- */
 {const play=$('play');play.textContent='Monde libre et multijoueur';
@@ -320,7 +315,7 @@ function credits(){freeze(true);const root=gEl('div',{id:'credits'}),roll=gEl('d
   const back=$('back').onclick;$('back').onclick=()=>{storyStop();back();b.textContent=story.a||story.s?'Continuer l\'histoire':'Mode histoire'};
   gEl('h2',{textContent:'Voix des personnages'},$('menu'));const row=gEl('div',{className:'row',id:'o-voice'},$('menu'));
   const h=$('o-music').previousElementSibling;h.before(row.previousElementSibling,row);
-  options('o-voice','voice',['Activée','Coupée']);apply()}
+  options('o-voice','voice',['Voix douces','Voix du navigateur','Coupées']);apply()}
 
 /* ---------- boucle ---------- */
 function storyTick(dt){
@@ -340,11 +335,9 @@ function storyTick(dt){
     marker.position.set(t[0],H(t[0],t[1])+63,t[1]);
     const mc=$('mini').getContext('2d'),k=200/330;let mx=(t[0]-p.x)*k,my=(t[1]-p.z)*k;const ml=Math.hypot(mx,my);if(ml>88){mx*=88/ml;my*=88/ml}mc.fillStyle='#ffd27a';mc.beginPath();mc.arc(100+mx,100+my,8,0,7);mc.fill();
     if(s.type==='talk'&&d<4.8&&!flying)dialogue(s.npc,s.lines,nextStep);
-    else if(s.type==='final'&&!story.intro&&d<58){story.intro=true;story.sweep=0;freeze(true);titleCard('Boss final','Noctharion',()=>{story.sweep=null;freeze(false)})}}
+}
   if(s&&s.type==='kill'&&story.enemies.length&&story.enemies.every(o=>o.dead)){say('Zone libérée');nextStep()}
-  const o=story.boss;bossbar.hidden=!o||Math.hypot(p.x-o.x,p.z-o.z)>90;if(o){if(bn.textContent!==o.name)bn.textContent=o.name;bi.style.width=Math.max(0,o.hp/o.max)*100+'%'}
+  const o=story.boss;bossbar.hidden=!o||Math.hypot(p.x-o.x,p.z-o.z)>90;if(!bossbar.hidden)quest.hidden=true;if(o){if(bn.textContent!==o.name)bn.textContent=o.name;bi.style.width=Math.max(0,o.hp/o.max)*100+'%'}
   bossTick(dt)}
-/* plan de caméra d'introduction du boss, appliqué après la caméra de jeu */
-function storyCamera(dt){const o=story.boss;if(story.sweep==null||!o)return;story.sweep+=dt;const t=story.sweep,a=-.7+t*.35,d=44-t*4;
-  cam.position.set(o.x+Math.sin(a)*d,H(o.x,o.z)+4+t*4,o.z+Math.cos(a)*d);cam.lookAt(o.x,H(o.x,o.z)+16,o.z);
-  if(o.titan){o.titan.roar=Math.max(0,1.1-Math.abs(t-2)) ;const k=Math.sin(time*2);for(const[w,s]of o.titan.wings)w.rotation.y=s*(.25+k*.3);for(const[arm,s]of o.titan.arms){arm.rotation.x=-Math.sin(Math.min(1,t/3)*Math.PI)*1.6}}}
+/* caméra de combat : le boss reste entier à l'écran */
+function storyCamera(){const o=story.boss,p=hero.position;if(!o||!o.titan||window.cine||!playing)return;const d=Math.hypot(p.x-o.x,p.z-o.z);if(d>75)return;cam.lookAt(p.x*.55+o.x*.45,p.y+7.5,p.z*.55+o.z*.45)}

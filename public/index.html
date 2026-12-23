@@ -150,6 +150,7 @@ function H(x,z){let h=baseH(x,z);
     else{const c=Math.max(0,1-d/140);t=5+(fbm(x*.02,z*.02)-.5)*9+Math.pow(c,1.6)*85-smooth(0,1,(26-d)/10)*16}
     h+=(t-h)*w}
   const wa=1-smooth(75,130,Math.hypot(x,z+640));if(wa)h+=(5-h)*wa;
+  const wv=1-smooth(46,72,Math.hypot(x,z-60));if(wv)h+=(1-h)*wv;
   return h}
 function baseH(x,z){const d=Math.hypot(x,z);
   let h=(fbm(x*.006+5,z*.006+9)-.46)*42;
@@ -260,7 +261,7 @@ const bins=tiles.map(()=>kinds.map(()=>[])),dummy=new THREE.Object3D();
 const tileOf=(x,z)=>clamp(Math.floor((x+SIZE/2)/TILE),0,SIZE/TILE-1)*(SIZE/TILE)+clamp(Math.floor((z+SIZE/2)/TILE),0,SIZE/TILE-1);
 function put(k,x,z,y,s,col){dummy.position.set(x,y,z);dummy.scale.setScalar(s);dummy.rotation.set(0,rnd()*6.28,0);dummy.updateMatrix();
   bins[tileOf(x,z)][k].push([dummy.matrix.clone(),col])}
-const nearArrival=(x,z)=>Math.hypot(x,z+640)<105||Math.hypot(x,z-58)<44||Math.abs(x)<8&&z>0&&z<90||ZONES.some(q=>Math.hypot(x-q.x-q.arr[0],z-q.z-q.arr[1])<18);
+const nearArrival=(x,z)=>[[-485,-395],[520,-292],[-482,335],[482,378]].some(([a,b])=>Math.hypot(x-a,z-b)<30)||Math.hypot(x,z+640)<105||Math.hypot(x,z-58)<44||Math.abs(x)<8&&z>0&&z<90||ZONES.some(q=>Math.hypot(x-q.x-q.arr[0],z-q.z-q.arr[1])<18);
 function tree(x,z){if(nearArrival(x,z))return;const q=zoneAt(x,z),y=H(x,z)-.2;if(y<SEA+1.2||y>45)return;let s=.7+rnd()*.8;const i=rnd()*97|0;
   if(q&&q.id==='volcan'){if(rnd()<.35&&Math.hypot(x-q.x,z-q.z)>80)put(4,x,z,y,s);return}
   if(q&&q.id==='neige'){put(0,x,z,y,s);put(1,x,z,y,s,i%2?0xdfeefa:0x8fb4b8);return}
@@ -308,7 +309,7 @@ function growGrass(px,pz){
   if(job<0){if(cx===gx&&cz===gz)return;gx=cx;gz=cz;job=0}
   const end=Math.min(TOTAL,job+(ready?1400:TOTAL)),bx=Math.round(gx/STEP),bz=Math.round(gz/STEP);
   for(;job<end;job++){const i=Math.floor(job/GRID)-GRID/2,j=job%GRID-GRID/2,a=bx+i,b=bz+j,h=hash(a,b),x=(a+h)*STEP,z=(b+hash(b,a))*STEP;
-    const fade=1-smooth(28,42,Math.hypot(i,j)*STEP),y=fade>0?H(x,z):0,q=fade>0?zoneAt(x,z):0,ok=fade>0&&Math.hypot(x,z)>7.6&&Math.hypot(x,z+620)>62&&y>SEA+1.2&&y<26&&!(q&&(q.id==='neige'||q.id==='volcan'));
+    const fade=1-smooth(28,42,Math.hypot(i,j)*STEP),y=fade>0?H(x,z):0,q=fade>0?zoneAt(x,z):0,ok=fade>0&&!(window.inHouse&&inHouse(x,z))&&Math.hypot(x,z)>7.6&&Math.hypot(x,z+620)>62&&y>SEA+1.2&&y<26&&!(q&&(q.id==='neige'||q.id==='volcan'));
     dummy.position.set(x,y-.05,z);dummy.rotation.set(0,h*6.28,0);dummy.scale.setScalar(ok?(.5+h)*fade:0);dummy.updateMatrix();dummy.matrix.toArray(gMat,job*16);
     tmp.copy(q&&q.id==='foret'?MOSS:GRASS).lerp(DRY,q?0:smooth(.4,.65,noise(x*.02,z*.02))).multiplyScalar(.45+h*.35).toArray(gCol,job*3)}
   if(job===TOTAL){grass.instanceMatrix.array.set(gMat);grass.instanceColor.array.set(gCol);grass.instanceMatrix.needsUpdate=grass.instanceColor.needsUpdate=true;job=-1;ready=true}}
@@ -703,8 +704,10 @@ const HAIRS=[['Argent',0xe6e4f5],['Or',0xffd66b],['Rose',0xff9fc4],['Lilas',0xa7
 const composer=new THREE.EffectComposer(R);composer.addPass(new THREE.RenderPass(scene,cam));
 const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(256,256),.35,.45,.92);composer.addPass(bloom);
 const gamma=new THREE.ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:THREE.CopyShader.vertexShader,
-  fragmentShader:'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;c=pow(c,vec3(1./1.12));c*=1.-.35*pow(distance(vUv,vec2(.5)),2.);gl_FragColor=vec4(c,1.);}'});
+  fragmentShader:'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;vec2 px=vec2(fwidth(vUv.x),fwidth(vUv.y));vec3 n=(texture2D(tDiffuse,vUv+vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv-vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv+vec2(0.,px.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.,px.y)).rgb)*.25;c=max(c+(c-n)*.35,0.);c=pow(c,vec3(1./1.1));float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.14);c=mix(c,c*c*(3.-2.*c),.22);c*=mix(vec3(.95,.98,1.07),vec3(1.06,1.01,.94),smoothstep(.15,.8,l));c*=1.-.45*pow(distance(vUv,vec2(.5)),2.2);gl_FragColor=vec4(c,1.);}'});
 composer.addPass(gamma);
+gamma.material.extensions.derivatives=true;
+if(R.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget)composer.reset(new THREE.WebGLMultisampleRenderTarget(256,256,{format:THREE.RGBAFormat}));
 let lastQ,playing=false;
 function quality(){if(look.quality===lastQ)return;lastQ=look.quality;const low=look.quality===1;
   R.setPixelRatio(low?1:Math.min(devicePixelRatio,1.5));composer.setPixelRatio(R.getPixelRatio());grass.count=low?0:TOTAL;
@@ -936,5 +939,6 @@ const st=document.createElement('style');st.textContent='@media(max-width:700px)
 hero.position.y=H(0,0);size();requestAnimationFrame(loop);
 </script>
 <script src="story.js"></script>
+<script src="world.js"></script>
 
 </body></html>
