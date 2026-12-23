@@ -773,6 +773,7 @@ const say=t=>{$('msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$(
 function start(on){$('panel').hidden=true;body.rotation.x=0;swim=false;if(!on&&flying){flying=false;dragon.visible=false;$('down').hidden=true;$('jump').textContent='Saut';$('dragonBtn').textContent='Dragon';hero.position.y=Math.max(H(hero.position.x,hero.position.z),SEA)}playing=on;$('mapbox').hidden=true;$('menu').hidden=on;$('hud').hidden=!on;for(const k in keys)keys[k]=0;size();if(on)say('Cherche les cristaux lumineux')}
 $('play').onclick=()=>{$('play').blur();start(true)};$('back').onclick=()=>start(false);
 function hurt(s,d){if(s.dead||window.cine)return;d*=1+.2*lv('force');s.hp-=d;sfx('hit');s.skin.scale.setScalar(1.18);spark(s.m.position,0xffe08a,14,9);
+let room=null,myPeer=null,swings=0,target=null,dmgOut=0,netAt=0;
   if(s.hp<=0){s.dead=s.big?90:25;s.m.visible=false;spark(s.m.position,0xb48cff,s.big?90:30,14,1);sfx('pop');const pts=s.big?5:1,coins=s.big?80:15;reward(pts,coins);say(`${s.name} vaincu : +${pts} point${pts>1?'s':''}, +${coins} éclats`);if(s.onDeath)s.onDeath()}}
 function attack(){
   if(!playing||cool>0||window.cine)return;
@@ -951,7 +952,6 @@ const hold=(id,k)=>{const b=$(id);b.addEventListener('pointerdown',()=>keys[k]=1
 hold('jump','up');hold('down','dn');
 
 /* multijoueur : chacun publie sa position, les autres la dessinent */
-let room=null,myPeer=null,swings=0,target=null,dmgOut=0,netAt=0;
 const remotes=new Map();
 function avatar(look_){const g=hero.clone(true),mine=new Map(),sk=SKINS[look_[4]]||SKINS[0];const dr=OUTFITS[look_[0]]||OUTFITS[0],ha=HAIRS[look_[1]]||HAIRS[0];
   g.traverse(o=>{if(o.isMesh&&[dress,capeM,hairM,backM,trim].includes(o.material)){let m=mine.get(o.material);if(!m){m=o.material.clone();m.userData=o.material.userData;paint(m,o.material===trim?sk.trim:(o.material===hairM||o.material===backM?ha:dr)[1]);mine.set(o.material,m)}o.material=m}
