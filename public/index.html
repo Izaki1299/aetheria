@@ -773,8 +773,8 @@ const say=t=>{$('msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$(
 function start(on){$('panel').hidden=true;body.rotation.x=0;swim=false;if(!on&&flying){flying=false;dragon.visible=false;$('down').hidden=true;$('jump').textContent='Saut';$('dragonBtn').textContent='Dragon';hero.position.y=Math.max(H(hero.position.x,hero.position.z),SEA)}playing=on;$('mapbox').hidden=true;$('menu').hidden=on;$('hud').hidden=!on;for(const k in keys)keys[k]=0;size();if(on)say('Cherche les cristaux lumineux')}
 $('play').onclick=()=>{$('play').blur();start(true)};$('back').onclick=()=>start(false);
 function hurt(s,d){if(s.dead||window.cine)return;d*=1+.2*lv('force');s.hp-=d;sfx('hit');s.skin.scale.setScalar(1.18);spark(s.m.position,0xffe08a,14,9);
-let room=null,myPeer=null,swings=0,target=null,dmgOut=0,netAt=0;
   if(s.hp<=0){s.dead=s.big?90:25;s.m.visible=false;spark(s.m.position,0xb48cff,s.big?90:30,14,1);sfx('pop');const pts=s.big?5:1,coins=s.big?80:15;reward(pts,coins);say(`${s.name} vaincu : +${pts} point${pts>1?'s':''}, +${coins} éclats`);if(s.onDeath)s.onDeath()}}
+let room=null,myPeer=null,swings=0,target=null,dmgOut=0,netAt=0;
 function attack(){
   if(!playing||cool>0||window.cine)return;
   if(look.pvp){let best=null,bd=WEAPONS[look.weapon].color?28:3.5;for(const[id,r]of remotes){const d=r.obj.position.distanceTo(hero.position);if(r.v&&d<bd){bd=d;best=id}}
