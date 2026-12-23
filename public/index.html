@@ -284,10 +284,28 @@ tiles.forEach((t,i)=>kinds.forEach(([g,m,cut],k)=>{const list=bins[i][k];if(!lis
   if(LOD[k]){const far=new THREE.InstancedMesh(LOD[k].clone(),m,list.length);far.geometry.boundingSphere=geo.boundingSphere;far.instanceMatrix=im.instanceMatrix;far.instanceColor=im.instanceColor;far.receiveShadow=true;far.visible=false;scene.add(far);im.userData.near=1;far.userData.far=1;t.objs.push(far)}}));
 
 /* lave du volcan */
-const lavaC=document.createElement('canvas');lavaC.width=lavaC.height=256;
-{const c=lavaC.getContext('2d');c.fillStyle='#e0480c';c.fillRect(0,0,256,256);for(let i=0;i<260;i++){c.fillStyle=['#ffd040','#ff8a10','#7a1c08','#2a0c08'][i%4];c.beginPath();c.ellipse(hash(i,41)*256,hash(i,42)*256,4+hash(i,43)*20,3+hash(i,44)*9,hash(i,45)*6,0,7);c.fill()}}
-const lavaT=new THREE.CanvasTexture(lavaC);lavaT.wrapS=lavaT.wrapT=THREE.RepeatWrapping;
-const lavaM=new THREE.MeshBasicMaterial({map:lavaT}),lavaPools=[];
+const lavaM=new THREE.ShaderMaterial({fog:true,uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{t:{value:0}}]),
+vertexShader:`varying vec2 w,u;
+#include <fog_pars_vertex>
+void main(){u=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xz;vec4 mvPosition=viewMatrix*p;gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`,
+fragmentShader:`uniform float t;varying vec2 w,u;
+#include <fog_pars_fragment>
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+7.1;a*=.5;}return v;}
+void main(){vec2 p=w*.22;vec2 q=vec2(fbm(p+t*.05),fbm(p+5.2-t*.04));
+float f=fbm(p+2.2*q+vec2(t*.03,0.));
+float crack=pow(1.-abs(f*2.-1.),7.);
+float hot=smoothstep(.52,.8,fbm(p*.5+q-t*.06));
+float rim=smoothstep(.34,.5,length(u-.5));
+vec3 c=mix(vec3(.035,.012,.008),vec3(.16,.04,.02),n(p*9.));
+c=mix(c,vec3(1.,.22,.01),max(crack,hot)*(1.-rim*.8));
+c+=vec3(1.,.75,.2)*(pow(crack,3.)+hot*hot*.6)*(1.-rim)*(.85+.15*sin(t*2.+f*20.));
+gl_FragColor=vec4(c,1.);
+#include <fog_fragment>
+}`}),lavaPools=[];
 {const q=ZONES[3];mesh(new THREE.CircleGeometry(23,48).rotateX(-Math.PI/2),lavaM,q.x,H(q.x,q.z)+4,q.z).castShadow=false;
  for(let i=0;i<22;i++){const a=rnd()*6.28,r=75+rnd()*120,x=q.x+Math.cos(a)*r,z=q.z+Math.sin(a)*r;if(nearArrival(x,z))continue;const rad=4+rnd()*7;
   mesh(new THREE.CircleGeometry(rad,28).rotateX(-Math.PI/2),lavaM,x,H(x,z)+.35,z).castShadow=false;lavaPools.push([x,z,rad])}}
@@ -638,6 +656,16 @@ let beat=0,nextBeat=0,nextCall=0;
 const semi=(r,n)=>r*Math.pow(2,n/12);
 function audioTick(wet,wind){
   if(!AC||AC.state!=='running')return;const now=AC.currentTime,th=THEMES[look.sky]||THEMES[1],len=60/th.bpm;
+  if(typeof story!=='undefined'&&story.boss&&story.boss.met&&!story.boss.dead){
+    if(nextBeat<now)nextBeat=now;
+    while(nextBeat<now+.25){const at=nextBeat-now,i=beat%32,r=[55,55,43.65,49][Math.floor(beat/32)%4],o={at,bus:musicBus};
+      if(i%4===0||i===14||i===30)tone(150,.28,{...o,to:38,vol:.5});
+      if(i%8===4)tone(230,.14,{...o,type:'square',to:90,vol:.16});
+      tone(r*2*[1,1,2,1,1.189,1,1.498,1.335][i%8],.11,{...o,type:'sawtooth',vol:.12});
+      if(i%16===0)for(const m of[4,4.757,5.993,8])tone(r*m,1.5,{...o,type:'sawtooth',vol:.055,attack:.09});
+      if(i%2)tone(7000,.03,{...o,type:'square',vol:.018});
+      nextBeat+=.1;beat++}
+    return}
   if(nextBeat<now)nextBeat=now+.05;
   while(nextBeat<now+.25){const at=nextBeat-now,c=th.ch[Math.floor(beat/8)%4];
     if(!look.music){
@@ -770,11 +798,18 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 $('mute').onclick=()=>{const on=look.music&&look.fx;look.music=look.fx=on?0:1;initAudio();apply();$('mute').blur()};
 $('atk').onpointerdown=attack;$('jump').addEventListener('pointerdown',jump);
 let drag=null;
-R.domElement.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,m:0};R.domElement.setPointerCapture(e.pointerId)});
-R.domElement.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
-  drag.m+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.007;pitch=Math.max(.05,Math.min(1.1,pitch+dy*.005))});
-R.domElement.addEventListener('pointerup',e=>{if(drag&&drag.m<6&&e.pointerType==='mouse')attack();drag=null});
-R.domElement.addEventListener('pointercancel',()=>drag=null);
+let holding=false;
+R.domElement.addEventListener('pointerdown',e=>{R.domElement.setPointerCapture(e.pointerId);
+  if(e.pointerType==='mouse'){if(e.button===0){holding=true;attack()}}else drag={id:e.pointerId,x:e.clientX,y:e.clientY,m:0}});
+const turn=(dx,dy)=>{yaw-=dx*.007;pitch=Math.max(.05,Math.min(1.1,pitch+dy*.005))};
+R.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){if(e.buttons&2)turn(e.movementX,e.movementY);if(!(e.buttons&1))holding=false;return}
+  if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.m+=Math.abs(dx)+Math.abs(dy);turn(dx,dy)});
+R.domElement.addEventListener('pointerup',e=>{if(e.pointerType==='mouse'){if(e.button===0)holding=false}else{if(drag&&drag.m<12)attack();drag=null}});
+R.domElement.addEventListener('pointercancel',()=>{drag=null;holding=false});
+const release=()=>{for(const k in keys)keys[k]=0;holding=false;drag=null};
+addEventListener('contextmenu',e=>{e.preventDefault();for(const k in keys)keys[k]=0});
+addEventListener('blur',release);document.addEventListener('visibilitychange',release);
+addEventListener('keyup',e=>{if(e.key==='Meta')release()});
 const stick=$('stick');
 function move(e){const r=stick.getBoundingClientRect();let x=(e.clientX-r.left-56)/44,y=(e.clientY-r.top-56)/44;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}
   joy.x=x;joy.y=y;$('knob').style.transform=`translate(${x*34}px,${y*34}px)`}
@@ -791,7 +826,8 @@ let last=performance.now(),time=0,ouchAt=0;
 function loop(now){
   requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;U.time.value=time;
   const p=hero.position;
-  lavaT.offset.set(time*.012,time*.02);mirror.material.uniforms.time.value=time*.5;
+  lavaM.uniforms.t.value=time;
+  for(const[x,z,r]of lavaPools)if(Math.random()<.12&&Math.hypot(x-hero.position.x,z-hero.position.z)<60){const a=Math.random()*6.28,d=Math.random()*r*.8;spark(new THREE.Vector3(x+Math.cos(a)*d,H(x,z)+.6,z+Math.sin(a)*d),Math.random()<.7?0xff6a10:0xffd060,3,2.5,1.4,-3)}mirror.material.uniforms.time.value=time*.5;
   {const near=Math.hypot(p.x-500,p.z+460)<520&&!look.quality;mirror.visible=near;water.visible=!near;const night=SKIES[look.sky].night;mirror.material.uniforms.sunColor.value.copy(U.sunC.value).multiplyScalar(1-night*.6)}
   netTick(dt);
   if(playing){
@@ -806,8 +842,10 @@ function loop(now){
     else if(H(p.x,p.z)<SEA-1.5&&p.y<=SEA-.3){if(!swim){swim=true;air=vy=0;spark(p.clone().setY(SEA),0xbfe8ff,40,8,.7);sfx('step',true);say('Tu nages')}
       p.y+=(SEA-(walk?.75:1.75)-p.y)*Math.min(1,dt*6);if(walk){const k=Math.floor(walk/4);if(k!==say.stroke){say.stroke=k;sfx('step',true);spark(p.clone().setY(SEA+.1),0xdff4ff,8,4,.45)}}}
     else{if(swim){swim=false;p.y=Math.max(p.y,H(p.x,p.z))}vy-=22*dt;p.y+=vy*dt;const g=H(p.x,p.z);if(p.y<=g||!air){p.y=g;vy=0;air=0}}
+    if(flying&&bossNear())toggleDragon();
     if(flying)swim=false;
     body.rotation.x+=((swim&&walk?1.25:0)-body.rotation.x)*Math.min(1,dt*6);
+    if(holding||keys.KeyJ)attack();
     cool-=dt;swing=Math.max(0,swing-dt);
     const sw=Math.sin(walk)*.7;legL.rotation.x=sw;legR.rotation.x=-sw;armL.rotation.x=-sw*.7;
     armR.rotation.x=swing?-2.4*Math.sin(swing/.3*Math.PI):sw*.4-.25;
@@ -903,8 +941,9 @@ $('help').onclick=()=>{toggleMap();$('help').blur()};$('mini').onclick=()=>toggl
 
 /* dragon */
 let flying=false;
+const bossNear=()=>slimes.some(o=>o.big&&!o.dead&&Math.hypot(o.x-hero.position.x,o.z-hero.position.z)<(o.titan?90:55));
 function toggleDragon(){if(!playing)return;const p=hero.position;
-  if(false){return}
+  if(!flying&&bossNear()){say('Le dragon refuse de s’approcher : affronte ce boss à pied !');return}
   flying=!flying;dragon.visible=flying;air=flying?0:1;vy=0;if(flying)p.y=Math.max(p.y,H(p.x,p.z),SEA)+5;
   $('jump').textContent=flying?'Monter':'Saut';$('down').hidden=!flying;$('dragonBtn').textContent=flying?'Atterrir':'Dragon';spark(p,0x80e0ff,45,12,1,0);sfx('portal');if(flying)say('Espace pour monter, C pour descendre')}
 $('dragonBtn').onclick=()=>{toggleDragon();$('dragonBtn').blur()};
