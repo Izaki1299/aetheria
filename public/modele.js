@@ -1,8 +1,9 @@
 /* Modèles 3D importés :
    - models/perso.glb (votre héroïne)
    - models/dragon.glb (Dragon Fée Céleste Bleu)
-   - models/meiko.glb, models/selene.glb, models/aoi.glb, models/riku.glb (uniquement compagnes et villageoises)
-   Les monstres, boss et créatures hostiles restent strictement intacts. */
+   - models/meiko.glb (votre modèle Meshy AI Sakura Radiance — utilisé pour TOUS les villageois et donneurs de quêtes
+     avec des variantes de couleurs de cheveux/tenue subtiles)
+   Les 4 anciens PNJ (Meiko, Sélène, Aoi, Riku) sont masqués/retirés et les monstres restent intacts. */
 (()=>{const TAILLE=2.45,TOURNE=0;
 if(!THREE.GLTFLoader)return;const loader=new THREE.GLTFLoader(),mixers=[];
 
@@ -67,17 +68,35 @@ function activerRenduUnreal(){
   if(!scene.fog)scene.fog=new THREE.FogExp2(0x1b2836,0.0042);
 }
 
-function sublimerMateriauxUE(racine){
+/* Nuances de cheveux/tenue pour différencier chaque villageoise tout en gardant la texture Meshy AI */
+const TEINTES_VILLAGEOISES=[
+  null,         /* Original Sakura pêche-doré */
+  '#ffd6e7',   /* Rose sakura clair */
+  '#e0e7ff',   /* Argent lavande */
+  '#fef08a',   /* Blond doré */
+  '#bae6fd',   /* Bleu glacier */
+  '#fed7aa',   /* Cuivré doux */
+  '#ddd6fe'    /* Lilas pastel */
+];
+
+function sublimerMateriauxUE(racine,teinteHex){
+  const tint=teinteHex?new THREE.Color(teinteHex):null;
   racine.traverse(n=>{
     if(!n.isMesh||!n.material)return;
     const mats=Array.isArray(n.material)?n.material:[n.material];
-    mats.forEach(m=>{
+    const cloned=mats.map(orig=>{
+      const m=tint?orig.clone():orig;
       if(envTexUE&&!m.envMap){m.envMap=envTexUE;m.envMapIntensity=1.25;}
       if(m.isMeshStandardMaterial||m.isMeshPhysicalMaterial){
-        if(m.roughness===undefined||m.roughness>0.85)m.roughness=0.48;
-        m.needsUpdate=true;
+        if(m.roughness===undefined||m.roughness>0.85)m.roughness=0.52;
       }
+      if(tint&&m.color){
+        m.color.lerp(tint,0.32);
+      }
+      m.needsUpdate=true;
+      return m;
     });
+    n.material=Array.isArray(n.material)?cloned:cloned[0];
   });
 }
 activerRenduUnreal();
@@ -231,7 +250,7 @@ function preparerPostureAssise(racine,os){
   return poses;
 }
 
-function poser(fichier,parent,pret,tailleCustom){
+function poser(fichier,parent,pret,tailleCustom,teinteHex){
   const url='models/'+fichier+'.glb';
   loader.load(url,gltf=>{
     let o=gltf.scene;
@@ -272,10 +291,10 @@ function poser(fichier,parent,pret,tailleCustom){
     const dim=fichier==='dragon'?Math.max(b.max.z-b.min.z,b.max.y-b.min.y):(b.max.y-b.min.y);
     const h=dim||1,k=(tailleCustom||TAILLE)/h,c=b.getCenter(new THREE.Vector3());
     o.scale.setScalar(k);
-    o.position.set(-c.x*k, -b.min.y*k + (fichier==='perso'?0.03:0), -c.z*k);
+    o.position.set(-c.x*k, -b.min.y*k + (fichier==='perso'||fichier==='meiko'?0.03:0), -c.z*k);
     o.updateMatrixWorld(true);
 
-    sublimerMateriauxUE(o);
+    sublimerMateriauxUE(o,teinteHex);
 
     const os=trouverOs(o);
     const mix=new THREE.AnimationMixer(o);
@@ -456,73 +475,75 @@ function trouverGroupeDragon(){
 })();
 
 /* ============================================================================
-   4. REMPLACEMENT UNIQUEMENT DES COMPAGNES ET VILLAGEOISES PACIFIQUES
-      (Strictement exclu pour tous les monstres, boss, ennemis et créatures)
+   4. SUPPRESSION DES 4 ANCIENS PNJ (Meiko, Sélène, Aoi, Riku)
+      ET REMPLACEMENT DE TOUS LES VILLAGEOIS & PNJ DE QUÊTES PAR VOTRE MODÈLE
+      MESHY AI (models/meiko.glb) AVEC VARIANTES DE COULEURS DE CHEVEUX
    ============================================================================ */
+const NOMS_4_ANCIENS=new Set(['meiko','sélène','selene','aoi','riku']);
+
+function supprimerLes4AnciensPNJ(){
+  for(const nom of ['Meiko','Sélène','Selene','Aoi','Riku']){
+    const g=scene.getObjectByName(nom);
+    if(g){
+      g.visible=false;
+      g.position.set(0,-9999,0);
+      if(g.parent)g.parent.remove(g);
+    }
+  }
+}
+supprimerLes4AnciensPNJ();
+setTimeout(supprimerLes4AnciensPNJ,500);
+setTimeout(supprimerLes4AnciensPNJ,2000);
+
 const pnjRemplaces=new WeakSet();
-const MODELES_WAIFUS=['meiko','selene','aoi','riku'];
-
-/* Liste blanche stricte des noms de compagnes et villageois pacifiques du jeu */
-const NOMS_VILLAGEOIS_AUTORISES=new Set([
-  'meiko','sélène','selene','aoi','riku',
-  'lyra','aria','elena','claire','sophie','iris','luna','maya','nina','chloe','chloé',
-  'alice','emma','lea','léa','mila','rose','eva','inès','ines','jade','zoe','zoé',
-  'marchand','marchande','forgeron','forgeronne','aubergiste','villageois','villageoise',
-  'garde','prêtresse','pretresse','guérisseuse','guerisseuse','sage','maire','habitant','habitante'
-]);
-
-/* Mots-clés de monstres/ennemis à ne JAMAIS remplacer */
-const REGEX_MONSTRES=/slime|goblin|gobelin|loup|wolf|squelette|skeleton|orc|troll|golem|demon|démon|boss|ombre|shadow|spectre|fantome|fantôme|araignee|araignée|spider|wyvern|hydre|hydra|gardien|guardian|monstre|monster|ennemi|enemy|bandit|pirate|chevalier noir|dark/i;
+const REGEX_MONSTRES=/slime|goblin|gobelin|loup|wolf|squelette|skeleton|orc|troll|golem|demon|démon|boss|ombre|shadow|spectre|fantome|fantôme|araignee|araignée|spider|wyvern|hydre|hydra|gardien|guardian|monstre|monster|ennemi|enemy|bandit|pirate|chevalier noir|dark|dragon/i;
 
 function estEnnemiOuMonstre(obj){
   if(!obj)return true;
   const nom=(obj.name||'').toLowerCase();
   if(REGEX_MONSTRES.test(nom))return true;
   if(obj.userData&&(obj.userData.isEnemy||obj.userData.isMonster||obj.userData.isBoss||obj.userData.hostile||obj.userData.hp!==undefined))return true;
-
-  /* Vérifie si l'objet appartient aux listes globales d'ennemis/monstres du jeu */
   try{
     if(typeof enemies!=='undefined'&&Array.isArray(enemies)&&enemies.some(e=>e===obj||e.mesh===obj||e.group===obj))return true;
     if(typeof monsters!=='undefined'&&Array.isArray(monsters)&&monsters.some(m=>m===obj||m.mesh===obj||m.group===obj))return true;
     if(typeof bosses!=='undefined'&&Array.isArray(bosses)&&bosses.some(b=>b===obj||b.mesh===obj||b.group===obj))return true;
   }catch(e){}
-
   return false;
 }
 
-function estVillageoisPacifique(obj){
+function estVillageoisOuQuete(obj){
   if(!obj||!obj.isGroup||obj===hero||pnjRemplaces.has(obj))return false;
   if(dragonObjActif&&obj===dragonObjActif)return false;
+  const nom=(obj.name||'').trim().toLowerCase();
+  if(NOMS_4_ANCIENS.has(nom))return false;
   if(estEnnemiOuMonstre(obj))return false;
 
-  const nom=(obj.name||'').trim().toLowerCase();
-  if(nom&&NOMS_VILLAGEOIS_AUTORISES.has(nom))return true;
-  if(obj.userData&&(obj.userData.isVillager||obj.userData.isNPC||obj.userData.dialogue))return true;
-
-  /* Vérifie si l'objet est dans la liste globale des PNJ/villageois du jeu (hors ennemis) */
+  if(obj.userData&&(obj.userData.isVillager||obj.userData.isNPC||obj.userData.dialogue||obj.userData.quest))return true;
   try{
     if(typeof npcs!=='undefined'&&Array.isArray(npcs)&&npcs.some(n=>n===obj||n.mesh===obj||n.group===obj))return true;
     if(typeof villagers!=='undefined'&&Array.isArray(villagers)&&villagers.some(v=>v===obj||v.mesh===obj||v.group===obj))return true;
+    if(typeof questGivers!=='undefined'&&Array.isArray(questGivers)&&questGivers.some(q=>q===obj||q.mesh===obj||q.group===obj))return true;
   }catch(e){}
 
-  /* Détection prudente : uniquement les PNJ humanoïdes dans la zone du village (distance < 110 du point de départ)
-     possédant une étiquette Sprite et ne portant pas d'arme hostile */
-  const distVillage=Math.hypot(obj.position.x,obj.position.z);
   const aUneEtiquette=obj.children.some(c=>c.isSprite);
-  if(aUneEtiquette&&distVillage<110&&nom&&!REGEX_MONSTRES.test(nom)){
+  if(aUneEtiquette){
     let meshCount=0;
     obj.traverse(m=>{if(m.isMesh)meshCount++;});
-    if(meshCount>=6&&meshCount<=22)return true;
+    if(meshCount>=4&&meshCount<=30)return true;
   }
   return false;
 }
 
-function remplacerPNJ(g,fichier){
+let indexTeinte=0;
+function remplacerVillageoisParMeshy(g){
   if(!g||pnjRemplaces.has(g)||g===hero||estEnnemiOuMonstre(g))return;
   pnjRemplaces.add(g);
+  const teinte=TEINTES_VILLAGEOISES[indexTeinte%TEINTES_VILLAGEOISES.length];
+  indexTeinte++;
+
   const anciens=[];
   g.traverse(n=>{if(n.isMesh)anciens.push(n);});
-  poser(fichier,g,(w,o)=>{
+  poser('meiko',g,(w)=>{
     anciens.forEach(n=>{n.visible=false;});
     let av=g.position.clone(),phase=Math.random()*6.28;
     const baseY=w.position.y;
@@ -535,29 +556,20 @@ function remplacerPNJ(g,fichier){
       w.position.y=baseY+(bouge?Math.abs(Math.sin(phase))*0.06:Math.sin(phase)*0.015);
       w.rotation.z=bouge?Math.sin(phase)*0.035:0;
     })();
-  },2.42);
+  },2.45,teinte);
 }
 
-/* 1. Compagnes principales */
-for(const[f,nom]of[['meiko','Meiko'],['selene','Sélène'],['aoi','Aoi'],['riku','Riku']]){
-  const g=scene.getObjectByName(nom);
-  if(g)remplacerPNJ(g,f);
-}
-
-/* 2. Villageois pacifiques uniquement (les monstres sont strictement ignorés) */
-let indexWaifu=0;
-function scannerVillageois(){
+function scannerTousVillageoisEtQuetes(){
+  supprimerLes4AnciensPNJ();
   scene.traverse(obj=>{
-    if(estVillageoisPacifique(obj)){
-      const fichier=MODELES_WAIFUS[indexWaifu%MODELES_WAIFUS.length];
-      indexWaifu++;
-      remplacerPNJ(obj,fichier);
+    if(estVillageoisOuQuete(obj)){
+      remplacerVillageoisParMeshy(obj);
     }
   });
 }
-setTimeout(scannerVillageois,500);
-setTimeout(scannerVillageois,2200);
-setInterval(scannerVillageois,5000);
+setTimeout(scannerTousVillageoisEtQuetes,400);
+setTimeout(scannerTousVillageoisEtQuetes,1800);
+setInterval(scannerTousVillageoisEtQuetes,4000);
 
 setTimeout(()=>{activerRenduUnreal();sublimerMateriauxUE(scene);},600);
 
