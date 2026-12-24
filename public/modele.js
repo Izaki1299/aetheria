@@ -1,9 +1,8 @@
 /* Modèles 3D importés :
    - models/perso.glb (votre héroïne)
    - models/dragon.glb (Dragon Fée Céleste Bleu)
-   - models/meiko.glb (votre modèle Meshy AI Sakura Radiance — utilisé pour TOUS les villageois et donneurs de quêtes
-     avec des variantes de couleurs de cheveux/tenue subtiles)
-   Les 4 anciens PNJ (Meiko, Sélène, Aoi, Riku) sont masqués/retirés et les monstres restent intacts. */
+   - models/meiko.glb (votre modèle Meshy AI Sakura Radiance — UNIQUEMENT pour les villageois et donneurs de quêtes)
+   Les 4 anciens PNJ (Meiko, Sélène, Aoi, Riku) sont masqués/retirés et TOUS les ennemis/monstres gardent leur apparence d'origine. */
 (()=>{const TAILLE=2.45,TOURNE=0;
 if(!THREE.GLTFLoader)return;const loader=new THREE.GLTFLoader(),mixers=[];
 
@@ -68,7 +67,7 @@ function activerRenduUnreal(){
   if(!scene.fog)scene.fog=new THREE.FogExp2(0x1b2836,0.0042);
 }
 
-/* Nuances de cheveux/tenue pour différencier chaque villageoise tout en gardant la texture Meshy AI */
+/* Nuances subtiles de cheveux/tenue pour différencier chaque villageoise */
 const TEINTES_VILLAGEOISES=[
   null,         /* Original Sakura pêche-doré */
   '#ffd6e7',   /* Rose sakura clair */
@@ -476,8 +475,8 @@ function trouverGroupeDragon(){
 
 /* ============================================================================
    4. SUPPRESSION DES 4 ANCIENS PNJ (Meiko, Sélène, Aoi, Riku)
-      ET REMPLACEMENT DE TOUS LES VILLAGEOIS & PNJ DE QUÊTES PAR VOTRE MODÈLE
-      MESHY AI (models/meiko.glb) AVEC VARIANTES DE COULEURS DE CHEVEUX
+      ET REMPLACEMENT STRICTEMENT LIMITÉ AUX VILLAGEOIS & DONNEURS DE QUÊTES
+      (AUCUN ENNEMI / MONSTRE / BOSS / CRÉATURE HOSTILE N'EST TOUCHÉ)
    ============================================================================ */
 const NOMS_4_ANCIENS=new Set(['meiko','sélène','selene','aoi','riku']);
 
@@ -496,47 +495,97 @@ setTimeout(supprimerLes4AnciensPNJ,500);
 setTimeout(supprimerLes4AnciensPNJ,2000);
 
 const pnjRemplaces=new WeakSet();
-const REGEX_MONSTRES=/slime|goblin|gobelin|loup|wolf|squelette|skeleton|orc|troll|golem|demon|démon|boss|ombre|shadow|spectre|fantome|fantôme|araignee|araignée|spider|wyvern|hydre|hydra|gardien|guardian|monstre|monster|ennemi|enemy|bandit|pirate|chevalier noir|dark|dragon/i;
 
-function estEnnemiOuMonstre(obj){
-  if(!obj)return true;
-  const nom=(obj.name||'').toLowerCase();
-  if(REGEX_MONSTRES.test(nom))return true;
-  if(obj.userData&&(obj.userData.isEnemy||obj.userData.isMonster||obj.userData.isBoss||obj.userData.hostile||obj.userData.hp!==undefined))return true;
+/* Collecte tous les objets liés de près ou de loin aux ennemis/monstres/boss du jeu */
+function collecterObjetsEnnemis(){
+  const setEnnemis=new Set();
+  const ajouterArbre=item=>{
+    if(!item)return;
+    const candidat=item.group||item.mesh||item.obj||item.model||item;
+    if(candidat&&candidat.isObject3D){
+      candidat.traverse(c=>setEnnemis.add(c));
+    }
+  };
   try{
-    if(typeof enemies!=='undefined'&&Array.isArray(enemies)&&enemies.some(e=>e===obj||e.mesh===obj||e.group===obj))return true;
-    if(typeof monsters!=='undefined'&&Array.isArray(monsters)&&monsters.some(m=>m===obj||m.mesh===obj||m.group===obj))return true;
-    if(typeof bosses!=='undefined'&&Array.isArray(bosses)&&bosses.some(b=>b===obj||b.mesh===obj||b.group===obj))return true;
+    if(typeof enemies!=='undefined'&&Array.isArray(enemies))enemies.forEach(ajouterArbre);
+    if(typeof monsters!=='undefined'&&Array.isArray(monsters))monsters.forEach(ajouterArbre);
+    if(typeof bosses!=='undefined'&&Array.isArray(bosses))bosses.forEach(ajouterArbre);
+    if(typeof mobs!=='undefined'&&Array.isArray(mobs))mobs.forEach(ajouterArbre);
+    if(typeof foes!=='undefined'&&Array.isArray(foes))foes.forEach(ajouterArbre);
+    if(typeof boss!=='undefined'&&boss)ajouterArbre(boss);
   }catch(e){}
-  return false;
+  return setEnnemis;
 }
 
-function estVillageoisOuQuete(obj){
+const REGEX_ENNEMIS=/slime|goblin|gobelin|loup|wolf|squelette|skeleton|orc|troll|golem|demon|démon|boss|ombre|shadow|spectre|fantome|fantôme|araignee|araignée|spider|wyvern|hydre|hydra|gardien|guardian|monstre|monster|ennemi|enemy|bandit|pirate|chevalier|dark|dragon|magma|lave|lava|feu|fire|glace|ice|roche|rock|bete|bête|beast|serpent|chauve|bat|sanglier|boar|ours|bear|mob/i;
+
+function estEnnemiOuMonstre(obj,setEnnemis){
+  if(!obj)return true;
+  if(setEnnemis&&setEnnemis.has(obj))return true;
+
+  let cur=obj;
+  while(cur){
+    if(setEnnemis&&setEnnemis.has(cur))return true;
+    const nm=(cur.name||'').toLowerCase();
+    if(REGEX_ENNEMIS.test(nm))return true;
+    if(cur.userData&&(
+      cur.userData.isEnemy||cur.userData.isMonster||cur.userData.isBoss||
+      cur.userData.hostile||cur.userData.hp!==undefined||cur.userData.maxHp!==undefined||
+      cur.userData.dmg!==undefined||cur.userData.damage!==undefined||cur.userData.aggro!==undefined
+    ))return true;
+    cur=cur.parent;
+  }
+
+  /* Vérifie aussi si un enfant du groupe porte une barre de vie (Mesh rouge/vert flottant) ou un nom de monstre */
+  let aBarreDeVieOuNomHostile=false;
+  obj.traverse(c=>{
+    const cnm=(c.name||'').toLowerCase();
+    if(REGEX_ENNEMIS.test(cnm))aBarreDeVieOuNomHostile=true;
+    if(c.isMesh&&c.geometry&&c.geometry.type==='PlaneGeometry'&&c.position.y>1.6){
+      aBarreDeVieOuNomHostile=true;
+    }
+  });
+  return aBarreDeVieOuNomHostile;
+}
+
+function estVillageoisOuQuete(obj,setEnnemis){
   if(!obj||!obj.isGroup||obj===hero||pnjRemplaces.has(obj))return false;
   if(dragonObjActif&&obj===dragonObjActif)return false;
   const nom=(obj.name||'').trim().toLowerCase();
   if(NOMS_4_ANCIENS.has(nom))return false;
-  if(estEnnemiOuMonstre(obj))return false;
 
-  if(obj.userData&&(obj.userData.isVillager||obj.userData.isNPC||obj.userData.dialogue||obj.userData.quest))return true;
+  /* 1. Rejet absolu si c'est un ennemi/monstre/boss */
+  if(estEnnemiOuMonstre(obj,setEnnemis))return false;
+
+  /* 2. Vérifie les listes officielles de PNJ / Villageois / Quêtes du jeu */
+  let dansListePNJ=false;
   try{
-    if(typeof npcs!=='undefined'&&Array.isArray(npcs)&&npcs.some(n=>n===obj||n.mesh===obj||n.group===obj))return true;
-    if(typeof villagers!=='undefined'&&Array.isArray(villagers)&&villagers.some(v=>v===obj||v.mesh===obj||v.group===obj))return true;
-    if(typeof questGivers!=='undefined'&&Array.isArray(questGivers)&&questGivers.some(q=>q===obj||q.mesh===obj||q.group===obj))return true;
+    const verifierListe=lst=>Array.isArray(lst)&&lst.some(item=>{
+      const c=item&&(item.group||item.mesh||item.obj||item);
+      return c===obj;
+    });
+    if(verifierListe(typeof npcs!=='undefined'?npcs:null))dansListePNJ=true;
+    if(verifierListe(typeof villagers!=='undefined'?villagers:null))dansListePNJ=true;
+    if(verifierListe(typeof questGivers!=='undefined'?questGivers:null))dansListePNJ=true;
+    if(verifierListe(typeof pnj!=='undefined'?pnj:null))dansListePNJ=true;
   }catch(e){}
 
+  if(dansListePNJ)return true;
+  if(obj.userData&&(obj.userData.isVillager||obj.userData.isNPC||obj.userData.dialogue||obj.userData.quest))return true;
+
+  /* 3. Fallback prudent : uniquement les PNJ pacifiques avec étiquette Sprite et au moins 8 morceaux de corps humanoïde */
   const aUneEtiquette=obj.children.some(c=>c.isSprite);
   if(aUneEtiquette){
     let meshCount=0;
     obj.traverse(m=>{if(m.isMesh)meshCount++;});
-    if(meshCount>=4&&meshCount<=30)return true;
+    if(meshCount>=8&&meshCount<=26)return true;
   }
   return false;
 }
 
 let indexTeinte=0;
-function remplacerVillageoisParMeshy(g){
-  if(!g||pnjRemplaces.has(g)||g===hero||estEnnemiOuMonstre(g))return;
+function remplacerVillageoisParMeshy(g,setEnnemis){
+  if(!g||pnjRemplaces.has(g)||g===hero||estEnnemiOuMonstre(g,setEnnemis))return;
   pnjRemplaces.add(g);
   const teinte=TEINTES_VILLAGEOISES[indexTeinte%TEINTES_VILLAGEOISES.length];
   indexTeinte++;
@@ -561,15 +610,16 @@ function remplacerVillageoisParMeshy(g){
 
 function scannerTousVillageoisEtQuetes(){
   supprimerLes4AnciensPNJ();
+  const setEnnemis=collecterObjetsEnnemis();
   scene.traverse(obj=>{
-    if(estVillageoisOuQuete(obj)){
-      remplacerVillageoisParMeshy(obj);
+    if(estVillageoisOuQuete(obj,setEnnemis)){
+      remplacerVillageoisParMeshy(obj,setEnnemis);
     }
   });
 }
-setTimeout(scannerTousVillageoisEtQuetes,400);
-setTimeout(scannerTousVillageoisEtQuetes,1800);
-setInterval(scannerTousVillageoisEtQuetes,4000);
+setTimeout(scannerTousVillageoisEtQuetes,500);
+setTimeout(scannerTousVillageoisEtQuetes,2000);
+setInterval(scannerTousVillageoisEtQuetes,4500);
 
 setTimeout(()=>{activerRenduUnreal();sublimerMateriauxUE(scene);},600);
 
