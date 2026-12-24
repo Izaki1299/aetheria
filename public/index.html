@@ -785,7 +785,7 @@ addEventListener('resize',size);
 
 let last=performance.now(),time=0,ouchAt=0;
 function loop(now){
-  requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;U.time.value=time;
+  requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;if(window.aetheriaMixers)window.aetheriaMixers.forEach(m=>m.update(dt));U.time.value=time;
   const p=hero.position;
   lavaT.offset.set(time*.012,time*.02);mirror.material.uniforms.time.value=time*.5;
   {const near=Math.hypot(p.x-500,p.z+460)<520&&!look.quality;mirror.visible=near;water.visible=!near;const night=SKIES[look.sky].night;mirror.material.uniforms.sunColor.value.copy(U.sunC.value).multiplyScalar(1-night*.6)}

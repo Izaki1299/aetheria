@@ -8,7 +8,7 @@ line(6,'#4a2a22',x-42,170,x,146,x+44,164);o(x+s*16,338,30,13,'#ff7a8a38')}
 line(5,'#c07a68',258,322,266,334,252,338);if(mode==='open'){o(256,400,20,15,'#7a2238');o(256,408,11,6,'#f08890')}else{line(7,'#a83c50',226,394,256,410,286,394);line(9,'#e07082',240,408,256,416,272,408)}
 const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;return t};
 const chin=g=>{const a=g.attributes.position;for(let i=0;i<a.count;i++){const t=a.getY(i)/.19;if(t<0){a.setX(i,a.getX(i)*(1-.38*t*t));a.setY(i,a.getY(i)*1.1);if(a.getZ(i)<0)a.setZ(i,a.getZ(i)*(1-.3*t*t))}}g.computeVertexNormals();return g};
-const headG=chin(new T.SphereGeometry(.19,40,30)),faceG=chin(new T.SphereGeometry(.1915,40,30,Math.PI/2-1,2,Math.PI/2-.85,1.7)),cache={};
+const headG=chin(new T.SphereGeometry(.19,40,30)),faceG=new T.PlaneGeometry(.34,.34),cache={};
 let n_=0;const anime=(o,iris)=>{const g=new T.Group(),u={},f=!!o.dress,sc=skinC[o.skin]??skinC[0],skin=toon(sc,{},.13,.7),top=toon(o.top),low=toon(o.pants,{side:T.DoubleSide}),hc=o.hairC??hairC[o.hair],hair=toon(hc,{},.25,.48),gold=toon(0xffd27a),boot=toon(0x3a2018);
 for(const[nm,s]of[['legL',-1],['legR',1]]){const j=new T.Group();j.position.set(s*.105,1.2,0);g.add(j);u[nm]=j;lathe(f?[[.001,-1.17],[.04,-1.12],[.045,-.98],[.078,-.78],[.056,-.6],[.07,-.45],[.105,-.14],[.1,.03],[.001,.06]]:[[.001,-1.17],[.058,-1.12],[.064,-.98],[.09,-.76],[.075,-.58],[.09,-.42],[.118,-.14],[.11,.03],[.001,.06]],f?skin:low,0,j);const bt=lathe([[.001,-1.18],[.052,-1.14],[.052,-1],[.09,-.76],[.068,-.62],[.001,-.61]],boot,0,j);if(!f)bt.scale.set(1.25,1,1.25);mesh(ball(.065),boot,0,-1.15,.05,j).scale.set(1,.7,1.7)}
 lathe_(f?[[.001,1.13],[.2,1.2],[.14,1.4],[.115,1.5],[.14,1.6],[.165,1.74],[.15,1.84],[.06,1.9],[.001,1.91]]:[[.001,1.13],[.17,1.18],[.15,1.4],[.2,1.62],[.26,1.77],[.21,1.88],[.07,1.93],[.001,1.94]],top,0,g,.72);
@@ -17,26 +17,18 @@ mesh(new T.TorusGeometry(f?.135:.17,.028,8,32),gold,0,1.37,0,g).rotation.x=1.57;
 for(const[nm,s]of[['armL',-1],['armR',1]]){const j=new T.Group();j.position.set(s*(f?.2:.29),1.79,0);g.add(j);u[nm]=j;const w=f?1:1.35;j.rotation.z=s*.14;lathe([[.001,-.36],[.036,-.33],[.044,-.2],[.07,-.06],[.06,.04],[.001,.07]],top,0,j).scale.set(w,1,w);lathe([[.001,-.66],[.026,-.62],[.045,-.46],[.034,-.33],[.001,-.31]],skin,0,j).scale.set(w,1,w);mesh(ball(.042),skin,0,-.69,0,j).scale.set(.7,1.3,.9)}
 bone([0,1.86,0],[0,2.04,0],f?.052:.075,f?.05:.07,skin,g);const h=new T.Group();h.position.y=2.17;g.add(h);u.head=h;mesh(headG,skin,0,0,0,h);
 const col=iris||['#7a4fe0','#2a8ae0','#18a878','#d0507a','#c88a20'][n_++%5],F=cache[col]||(cache[col]={base:faceTex(col),open:faceTex(col,'open'),blink:faceTex(col,'blink')});
-u.faceMat=new T.MeshBasicMaterial({map:F.base,transparent:true,depthWrite:false,toneMapped:false,color:0xeeeeee});u.faces=F;mesh(faceG,u.faceMat,0,0,0,h).castShadow=false;
+u.faceMat=new T.MeshBasicMaterial({map:F.base,transparent:true,depthWrite:false,toneMapped:false,color:0xffffff,side:T.DoubleSide});u.faces=F;mesh(faceG,u.faceMat,0,0,.184,h).castShadow=false;
 const cap=mesh(new T.SphereGeometry(.208,40,24,0,6.29,0,1.32),hair,0,.02,-.014,h);cap.rotation.x=-.45;mesh(new T.SphereGeometry(.202,32,20,Math.PI,Math.PI,0,2.2),hair,0,0,-.014,h);
 for(let i=0;i<7;i++){const x=(i-3)*.047;bone([x*.6,.2,.09],[x,.13,.188],.034,.02,hair,h);bone([x,.13,.188],[x*1.12+.02,.06-Math.abs(i-3)*.008,.19],.02,.003,hair,h)}
 if(f)for(let i=0;i<19;i++){const q=1.75+i/18*2.8,x=Math.sin(q),z=Math.cos(q),w=(i%3)*.07,a=[x*.17,.12,z*.17],b=[x*.25,-.22,z*.23],c=[x*.2,-.6-w,z*.24-.03];bone(a,b,.05,.042,hair,h);bone(b,c,.042,.004,hair,h)}
 if(f)for(const s of[-1,1]){bone([s*.16,.1,.1],[s*.19,-.14,.1],.03,.022,hair,h);bone([s*.19,-.14,.1],[s*.15,-.38,.13],.022,.002,hair,h)}
 else for(let i=0;i<16;i++){const q=i*2.4,r=.13+(i%3)*.025;bone([Math.sin(q)*.1,.14,Math.cos(q)*.1-.03],[Math.sin(q)*r*1.6,.17+(i%4)*.035,Math.cos(q)*r*1.3-.07],.06,.003,hair,h)}
+/* coiffures différenciées : queue-de-cheval, doubles mèches ou chignon */
+if(f&&o.hairStyle===1){const pony=new T.Group();pony.position.set(.13,.02,-.1);pony.rotation.z=-.22;h.add(pony);for(let i=0;i<9;i++){const x=(i-4)*.018;bone([x,.02,0],[x*1.4,-.23,-.12],.035,.025,hair,pony);bone([x*1.4,-.23,-.12],[x*1.7,-.52-(i%3)*.04,-.2],.025,.002,hair,pony)}mesh(new T.TorusGeometry(.045,.012,6,16),toon(o.ribbon||0xffc1d5),.13,.02,-.1,h)}
+if(f&&o.hairStyle===2){for(const side of[-1,1]){const bun=mesh(new T.SphereGeometry(.085,18,14),hair,side*.17,.12,-.045,h);bun.scale.set(1,.8,.9);mesh(new T.TorusGeometry(.07,.012,6,18),gold,side*.17,.12,-.045,h)}}
 if(o.beard)for(let i=-3;i<=3;i++)mesh(ball(.028),hair,i*.028,-.17+i*i*.006,.14-i*i*.006,h);
-/* détails 3D du visage : yeux en volume, iris brillants, nez, oreilles et mèches séparées */
-const eyeWhite=toon(0xfff8f2,{roughness:.22}),irisM=toon(col),pupil=toon(0x171326),shine=new T.MeshBasicMaterial({color:0xffffff});
-for(const side of[-1,1]){
-  const ex=side*.073;
-  mesh(new T.SphereGeometry(.052,20,16),eyeWhite,ex,.018,.158,h).scale.set(1.12,.78,.42);
-  mesh(new T.SphereGeometry(.031,20,16),irisM,ex,.014,.177,h).scale.set(.82,1.08,.42);
-  mesh(new T.SphereGeometry(.016,16,12),pupil,ex,.012,.188,h).scale.set(.8,1.05,.4);
-  mesh(new T.SphereGeometry(.009,12,8),shine,ex-.009,.027,.194,h);
-  mesh(new T.SphereGeometry(.006,10,8),shine,ex+.009,-.002,.194,h);
-  const brow=bone([ex-.047,.09,.145],[ex+.045,.105,.145],.012,.009,hair,h);
-  mesh(new T.SphereGeometry(.052,16,12),skin,side*.205,-.015,0,h).scale.set(.55,.8,.42);
-}
-mesh(new T.SphereGeometry(.018,12,10),skin,0,-.045,.18,h).scale.set(.7,.55,.55);
+/* Visage : les yeux sont dessinés une seule fois dans la texture faciale.
+   Ne pas superposer de globes 3D : cela créait le défaut de regard/double-yeux. */
 /* col, galons, ceinture et finitions du costume */
 mesh(new T.TorusGeometry(.105,.018,8,32),gold,0,1.865,.015,g).rotation.x=1.48;
 mesh(new T.TorusGeometry(.145,.012,8,32),gold,0,1.34,.005,g).rotation.x=1.52;
@@ -53,6 +45,17 @@ for(const side of[-1,1]){
   const lock=mesh(new T.SphereGeometry(.075,16,12),hair,side*.145,-.055,.075,h);lock.scale.set(.58,2.1,.72);lock.rotation.z=side*.16;
   const tip=mesh(new T.ConeGeometry(.045,.19,12),hair,side*.155,-.27,.09,h);tip.rotation.z=side*.12;
 }
+/* accessoires de métier : silhouettes immédiatement reconnaissables */
+const role=o.role;
+if(role==='fleuriste'){for(let i=0;i<5;i++){const a=i*Math.PI*2/5;mesh(new T.SphereGeometry(.035,10,8),toon(i%2?0xff8fb1:0xffd66b),Math.cos(a)*.045,1.88+Math.sin(a)*.045,.16,h)}mesh(new T.SphereGeometry(.025,10,8),toon(0xffe9a6),0,1.88,.18,h)}
+if(role==='boulanger'){const apron=mesh(new T.BoxGeometry(.27,.42,.025),toon(0xf4dfbd),0,1.45,.19,g);apron.rotation.x=-.08;mesh(new T.TorusGeometry(.11,.018,6,18),toon(0x9b6a3b),0,1.72,.13,g)}
+if(role==='forgeron'){mesh(new T.TorusGeometry(.16,.035,8,24),toon(0x4b3430),0,1.99,0,h);mesh(new T.BoxGeometry(.18,.12,.08),toon(0x4b3430),0,1.91,.13,h)}
+if(role==='guérisseuse'){mesh(new T.TorusGeometry(.14,.012,6,24),toon(0x9fe0c0),0,1.84,.12,h);mesh(new T.SphereGeometry(.045,12,8),toon(0x72cfa3),0,1.73,.18,h)}
+if(role==='pêcheur'){const cap=mesh(new T.ConeGeometry(.19,.12,20),toon(0x4c83a8),0,.19,-.015,h);cap.rotation.x=.12;mesh(new T.CylinderGeometry(.2,.2,.025,24),toon(0x315b78),0,.13,0,h)}
+if(role==='conteuse'||role==='grand-mère'){mesh(new T.TorusGeometry(.105,.014,6,24),toon(0xc9a7df),0,1.88,.12,h);mesh(new T.SphereGeometry(.025,10,8),toon(0xf5d58b),-.12,.13,.12,h)}
+if(role==='fermier'){mesh(new T.CylinderGeometry(.22,.2,.055,24),toon(0x9b7442),0,.16,0,h);mesh(new T.ConeGeometry(.15,.16,24),toon(0xb68b50),0,.26,0,h)}
+if(role==='cartographe'){mesh(new T.TorusGeometry(.105,.018,6,24),toon(0xd6ad64),0,1.85,.13,h);mesh(new T.BoxGeometry(.19,.24,.035),toon(0x6d563e),.23,1.42,.12,g)}
+if(role==='musicien'){mesh(new T.TorusGeometry(.14,.018,6,24),toon(0xd7b56d),0,1.84,.12,h);mesh(new T.SphereGeometry(.035,12,8),toon(0xd7b56d),.14,1.81,.12,h)}
 const ink=[];g.traverse(q=>{if(q.isMesh&&q.material!==u.faceMat&&q.material.side!==T.DoubleSide)ink.push(q)});for(const q of ink)q.add(new T.Mesh(q.geometry,inkM));
 u.mouth=new T.Group();h.add(u.mouth);u.hat=new T.Group();h.add(u.hat);
 /* bonnet d'hiver festif : rouge, bordure ivoire et pompon ; masqué hors événement */
