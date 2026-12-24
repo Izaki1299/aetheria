@@ -1,42 +1,68 @@
-// Serveur Aetheria sécurisé : envoie les fichiers du jeu, protège contre les attaques HTTP/WS et valide les états des joueurs.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { WebSocketServer } = require('ws');
+const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
-const MAX_PAR_SALON = 16;
-const MAX_CONNEXIONS_PAR_IP = 4;      // Limite anti-flood de connexions par IP
-const MAX_MESSAGES_PAR_SECONDE = 25;  // Rate limit WebSocket (le client envoie ~10-15 msg/s)
-const MAX_HTTP_PAR_MINUTE = 180;      // Rate limit requêtes HTTP par IP
-const VITESSE_MAX_PAR_SEC = 65;       // Distance maximale tolérée par seconde (inclut vol rapide en dragon)
+const PUBLIC = path.join(__dirname, 'public');
 
-const FICHIERS = {
-  '/': ['index.html', 'text/html; charset=utf-8'],
-  '/index.html': ['index.html', 'text/html; charset=utf-8'],
-  '/story.js': ['story.js', 'text/javascript; charset=utf-8'],
-  '/net.js': ['net.js', 'text/javascript; charset=utf-8'],
-  '/world.js': ['world.js', 'text/javascript; charset=utf-8'],
-  '/talk.js': ['talk.js', 'text/javascript; charset=utf-8'],
-  '/models.js': ['models.js', 'text/javascript; charset=utf-8'],
-  '/volcan.js': ['volcan.js', 'text/javascript; charset=utf-8'],
-  '/perso.js': ['perso.js', 'text/javascript; charset=utf-8'],
-  '/menu.js': ['menu.js', 'text/javascript; charset=utf-8'],
-  '/chateau.js': ['chateau.js', 'text/javascript; charset=utf-8'],
-  '/modele.js': ['modele.js', 'text/javascript; charset=utf-8'],
-  '/models/perso.glb': ['models/perso.glb', 'model/gltf-binary'],
-  '/models/dragon.glb': ['models/dragon.glb', 'model/gltf-binary'],
-  '/models/meiko.glb': ['models/meiko.glb', 'model/gltf-binary'],
-  '/models/selene.glb': ['models/selene.glb', 'model/gltf-binary'],
-  '/models/aoi.glb': ['models/aoi.glb', 'model/gltf-binary'],
-  '/models/riku.glb': ['models/riku.glb', 'model/gltf-binary'],
+/* ============================================================================
+   MOT DE PASSE CHEF / MODÉRATEUR EXTRÊME (modifiable via variable d'env ADMIN_PASS)
+   ============================================================================ */
+const ADMIN_PASS = process.env.ADMIN_PASS || 'AETHERIA-CHEF-2026';
+
+/* ============================================================================
+   1. CONFIGURATION DE SÉCURITÉ & ANTI-TRICHE
+   ============================================================================ */
+const SEC = {
+  MAX_MSG_BYTES: 8192,
+  MAX_MSG_PER_SEC: 30,
+  MAX_CONN_PER_IP: 4,
+  MAX_HTTP_PER_MIN: 200,
+  MAX_PLAYERS_ROOM: 24,
+  MAX_COORD: 5000,
+  MAX_SPEED_PER_SEC: 95,
+  TELEPORT_GRACE_MS: 2500
 };
 
-const PUBLIC_DIR = path.resolve(__dirname, 'public');
-const httpCompteur = new Map(); // ip -> { count, reset }
-const wsParIp = new Map();      // ip -> count
+const FICHIERS = {
+  '/': 'index.html',
+  '/index.html': 'index.html',
+  '/perso.js': 'perso.js',
+  '/world.js': 'world.js',
+  '/talk.js': 'talk.js',
+  '/story.js': 'story.js',
+  '/menu.js': 'menu.js',
+  '/net.js': 'net.js',
+  '/chateau.js': 'chateau.js',
+  '/volcan.js': 'volcan.js',
+  '/modele.js': 'modele.js',
+  '/models.js': 'models.js',
+  '/models/perso.glb': 'models/perso.glb',
+  '/models/dragon.glb': 'models/dragon.glb',
+  '/models/meiko.glb': 'models/meiko.glb',
+  '/models/selene.glb': 'models/selene.glb',
+  '/models/aoi.glb': 'models/aoi.glb',
+  '/models/riku.glb': 'models/riku.glb'
+};
 
-function getClientIp(req) {
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.glb': 'model/gltf-binary',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml'
+};
+
+const ipHttpHits = new Map();
+const ipWsCount = new Map();
+const bannedIPs = new Set(); // Liste noire des IP bannies par le Chef
+
+setInterval(() => ipHttpHits.clear(), 60_000).unref();
+
+function getClientIP(req) {
   const fwd = req.headers['x-forwarded-for'];
   if (typeof fwd === 'string' && fwd.length > 0) {
     return fwd.split(',')[0].trim().slice(0, 64);
@@ -44,238 +70,467 @@ function getClientIp(req) {
   return (req.socket && req.socket.remoteAddress) || 'unknown';
 }
 
-// Nettoie une chaîne de texte (anti-XSS et anti-pollution de prototype)
-function nettoyerTexte(val, maxLen = 32) {
-  if (typeof val !== 'string') return '';
-  return val
-    .replace(/[<>"'`&\/\x00-\x1F\x7F]/g, '')
+function nettoyerTexte(str, maxLen = 64) {
+  if (typeof str !== 'string') return '';
+  return str
+    .replace(/[\u0000-\u001F\u007F<>\"'&]/g, '')
     .trim()
     .slice(0, maxLen);
 }
 
-// Valide un nombre fini dans un intervalle autorisé
-function validerNombre(val, min, max, defaut = 0) {
-  if (typeof val !== 'number' || !Number.isFinite(val)) return defaut;
-  if (val < min) return min;
-  if (val > max) return max;
-  return Math.round(val * 1000) / 1000;
+function bornerNombre(n, min, max, fallback = 0) {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
 }
 
-// Valide et assainit l'objet d'état envoyé par un joueur (anti-injection, anti-NaN, anti-téléportation)
-function assainirEtat(brut, ancienEtat, dtSec) {
-  if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return null;
+function assainirEtat(raw, client) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const clean = {};
+  const now = Date.now();
+  const dt = Math.max(0.016, (now - (client.lastStateTime || now)) / 1000);
+  client.lastStateTime = now;
 
-  // Protection contre Prototype Pollution (__proto__, constructor, prototype)
-  const propre = Object.create(null);
-
-  const clesAutorisees = Object.keys(brut).slice(0, 25);
-  for (const cle of clesAutorisees) {
-    if (cle === '__proto__' || cle === 'constructor' || cle === 'prototype') continue;
-    const v = brut[cle];
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    if (typeof k !== 'string' || k.length > 32) continue;
 
     if (typeof v === 'number') {
-      // Bornage des coordonnées du monde et des angles/statistiques
-      if (cle === 'x' || cle === 'z') {
-        propre[cle] = validerNombre(v, -2500, 2500, 0);
-      } else if (cle === 'y') {
-        propre[cle] = validerNombre(v, -50, 800, 0);
-      } else {
-        propre[cle] = validerNombre(v, -10000, 10000, 0);
-      }
+      clean[k] = bornerNombre(v, -SEC.MAX_COORD, SEC.MAX_COORD, 0);
     } else if (typeof v === 'boolean') {
-      propre[cle] = v;
+      clean[k] = v;
     } else if (typeof v === 'string') {
-      const maxL = (cle === 'chat' || cle === 'msg' || cle === 'text') ? 140 : 32;
-      propre[cle] = nettoyerTexte(v, maxL);
-    } else if (Array.isArray(v) && v.length <= 12) {
-      propre[cle] = v.map((item) =>
-        typeof item === 'number'
-          ? validerNombre(item, -10000, 10000, 0)
-          : typeof item === 'string'
-          ? nettoyerTexte(item, 24)
-          : Boolean(item)
-      );
+      clean[k] = nettoyerTexte(v, 48);
     }
   }
 
-  // Vérification anti-téléportation / speedhack sur les coordonnées (x, z)
-  if (
-    ancienEtat &&
-    typeof ancienEtat.x === 'number' &&
-    typeof ancienEtat.z === 'number' &&
-    typeof propre.x === 'number' &&
-    typeof propre.z === 'number'
-  ) {
-    const dx = propre.x - ancienEtat.x;
-    const dz = propre.z - ancienEtat.z;
-    const dist = Math.hypot(dx, dz);
-    const maxDist = Math.max(25, VITESSE_MAX_PAR_SEC * Math.max(dtSec, 0.2));
-    if (dist > maxDist) {
-      // Ramène le joueur à la distance maximale autorisée au lieu de le laisser se téléporter
-      const ratio = maxDist / dist;
-      propre.x = Math.round((ancienEtat.x + dx * ratio) * 1000) / 1000;
-      propre.z = Math.round((ancienEtat.z + dz * ratio) * 1000) / 1000;
-    }
+  /* Si le joueur est figé par le Chef, on bloque ses déplacements */
+  if (client.frozen && client.lastPos) {
+    clean.x = client.lastPos.x;
+    clean.y = client.lastPos.y;
+    clean.z = client.lastPos.z;
+    return clean;
   }
 
-  return propre;
+  if (typeof clean.x === 'number' && typeof clean.z === 'number') {
+    const grace = (now - client.joinedAt) < SEC.TELEPORT_GRACE_MS || (now - (client.tpGraceUntil || 0)) < 0;
+    if (!grace && client.lastPos) {
+      const dx = clean.x - client.lastPos.x;
+      const dz = clean.z - client.lastPos.z;
+      const dist = Math.hypot(dx, dz);
+      const maxDist = SEC.MAX_SPEED_PER_SEC * Math.min(dt, 1.0) + 12;
+      if (dist > maxDist) {
+        const ratio = maxDist / dist;
+        clean.x = client.lastPos.x + dx * ratio;
+        clean.z = client.lastPos.z + dz * ratio;
+      }
+    }
+    client.lastPos = {
+      x: clean.x,
+      y: typeof clean.y === 'number' ? clean.y : 0,
+      z: clean.z
+    };
+  }
+
+  return clean;
 }
 
+/* ============================================================================
+   2. SERVEUR HTTP AVEC EN-TÊTES DE SÉCURITÉ
+   ============================================================================ */
 const server = http.createServer((req, res) => {
-  // En-têtes de sécurité HTTP (anti-XSS, anti-clickjacking, anti-MIME sniffing)
+  const ip = getClientIP(req);
+  if (bannedIPs.has(ip)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Accès refusé : vous avez été banni par l’administrateur.');
+  }
+
+  const hits = (ipHttpHits.get(ip) || 0) + 1;
+  ipHttpHits.set(ip, hits);
+  if (hits > SEC.MAX_HTTP_PER_MIN) {
+    res.writeHead(429, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Trop de requêtes.');
+  }
+
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self' https://cdn.jsdelivr.net https://unpkg.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; media-src 'self' blob:;"
+    "default-src 'self' https://cdn.jsdelivr.net https://unpkg.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:;"
   );
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.writeHead(405);
     return res.end('Méthode non autorisée');
   }
 
-  // Limitation de débit HTTP par IP
-  const ip = getClientIp(req);
-  const now = Date.now();
-  let rec = httpCompteur.get(ip);
-  if (!rec || now > rec.reset) {
-    rec = { count: 0, reset: now + 60000 };
-    httpCompteur.set(ip, rec);
-  }
-  rec.count++;
-  if (rec.count > MAX_HTTP_PAR_MINUTE) {
-    res.writeHead(429, { 'Content-Type': 'text/plain; charset=utf-8' });
-    return res.end('Trop de requêtes');
-  }
-
-  const url = (req.url || '/').split('?')[0];
-  const voix = url.match(/^\/voix\/([a-z0-9]{1,32}\.mp3)$/);
-  const f = voix ? ['voix/' + voix[1], 'audio/mpeg'] : FICHIERS[url];
-  if (!f) {
+  const urlPath = (req.url || '/').split('?')[0];
+  const rel = FICHIERS[urlPath];
+  if (!rel) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Introuvable');
   }
 
-  // Vérification anti-Path Traversal (le fichier doit rester strictement dans /public)
-  const fullPath = path.resolve(PUBLIC_DIR, f[0]);
-  if (!fullPath.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(fullPath)) {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    return res.end('Introuvable');
+  const file = path.resolve(PUBLIC, rel);
+  if (!file.startsWith(PUBLIC + path.sep) && file !== PUBLIC) {
+    res.writeHead(403);
+    return res.end('Accès interdit');
   }
 
-  res.writeHead(200, { 'Content-Type': f[1], 'Cache-Control': 'no-cache' });
-  if (req.method === 'HEAD') return res.end();
-  fs.createReadStream(fullPath).pipe(res);
-});
-
-const salons = new Map(); // nom -> Set de connexions
-let numero = 0;
-const wss = new WebSocketServer({
-  server,
-  path: '/ws',
-  maxPayload: 2048,
-  verifyClient: (info, done) => {
-    const ip = getClientIp(info.req);
-    const nb = wsParIp.get(ip) || 0;
-    if (nb >= MAX_CONNEXIONS_PAR_IP) {
-      return done(false, 429, 'Trop de connexions simultanées');
+  fs.readFile(file, (err, data) => {
+    if (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Fichier absent');
     }
-    done(true);
-  },
+    res.writeHead(200, {
+      'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream',
+      'Cache-Control': 'no-cache'
+    });
+    res.end(data);
+  });
 });
 
-wss.on('connection', (ws, req) => {
-  const ip = getClientIp(req);
-  wsParIp.set(ip, (wsParIp.get(ip) || 0) + 1);
+/* ============================================================================
+   3. RELAI WEBSOCKET MULTIJOUEUR + SYSTÈME MODÉRATEUR EXTRÊME (CHEF)
+   ============================================================================ */
+const rooms = new Map();
+const lockedRooms = new Set();
 
-  let nomRaw = 'public';
+function wsSend(socket, text) {
+  if (!socket || socket.destroyed || !socket.writable) return;
+  const payload = Buffer.from(text, 'utf8');
+  let header;
+  if (payload.length < 126) {
+    header = Buffer.from([0x81, payload.length]);
+  } else if (payload.length < 65536) {
+    header = Buffer.alloc(4);
+    header[0] = 0x81;
+    header[1] = 126;
+    header.writeUInt16BE(payload.length, 2);
+  } else {
+    return;
+  }
   try {
-    nomRaw = new URL(req.url, 'http://x').searchParams.get('salon') || 'public';
-  } catch (_) {}
-  const nom = nettoyerTexte(nomRaw, 32).replace(/[^a-zA-Z0-9_-]/g, '') || 'public';
+    socket.write(Buffer.concat([header, payload]));
+  } catch (e) {}
+}
 
-  if (!salons.has(nom)) salons.set(nom, new Set());
-  const salon = salons.get(nom);
-  if (salon.size >= MAX_PAR_SALON) {
-    wsParIp.set(ip, Math.max(0, (wsParIp.get(ip) || 1) - 1));
-    return ws.close(1013, 'Salon complet');
+function wsClose(socket, code = 1000) {
+  if (!socket || socket.destroyed) return;
+  try {
+    const buf = Buffer.alloc(4);
+    buf[0] = 0x88;
+    buf[1] = 2;
+    buf.writeUInt16BE(code, 2);
+    socket.write(buf);
+  } catch (e) {}
+  socket.destroy();
+}
+
+function broadcast(room, msg, exceptId) {
+  const set = rooms.get(room);
+  if (!set) return;
+  for (const c of set) {
+    if (c.id !== exceptId) wsSend(c.socket, msg);
+  }
+}
+
+function getPlayersSnapshot(room) {
+  const set = rooms.get(room);
+  if (!set) return [];
+  const list = [];
+  for (const c of set) {
+    list.push({
+      id: c.id,
+      name: c.playerName || ('Joueur #' + c.id),
+      isAdmin: !!c.isAdmin,
+      frozen: !!c.frozen,
+      muted: !!c.muted,
+      ip: c.ip ? c.ip.replace(/(\d+)\.(\d+)$/, 'xxx.xxx') : 'local',
+      x: c.lastPos ? Math.round(c.lastPos.x) : 0,
+      y: c.lastPos ? Math.round(c.lastPos.y) : 0,
+      z: c.lastPos ? Math.round(c.lastPos.z) : 0
+    });
+  }
+  return list;
+}
+
+function findClientInRoom(room, targetId) {
+  const set = rooms.get(room);
+  if (!set) return null;
+  for (const c of set) {
+    if (c.id === targetId) return c;
+  }
+  return null;
+}
+
+let nextId = 1;
+
+server.on('upgrade', (req, socket) => {
+  const ip = getClientIP(req);
+  if (bannedIPs.has(ip)) {
+    socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+    return socket.destroy();
   }
 
-  ws.id = 'j' + ++numero;
-  ws.etat = null;
-  ws.vivant = true;
-  ws.dernierMaj = Date.now();
-  ws.msgCount = 0;
-  ws.msgWindow = Date.now();
-  salon.add(ws);
+  const key = req.headers['sec-websocket-key'];
+  if (!key || typeof key !== 'string' || key.length > 64) {
+    return socket.destroy();
+  }
 
-  ws.send(JSON.stringify({ you: ws.id }));
+  const currentIpConns = ipWsCount.get(ip) || 0;
+  if (currentIpConns >= SEC.MAX_CONN_PER_IP) {
+    socket.write('HTTP/1.1 429 Too Many Connections\r\n\r\n');
+    return socket.destroy();
+  }
 
-  ws.on('message', (data) => {
-    const now = Date.now();
-    // Rate limit anti-spam WebSocket
-    if (now - ws.msgWindow >= 1000) {
-      ws.msgWindow = now;
-      ws.msgCount = 0;
+  const u = new URL(req.url || '/', 'http://localhost');
+  const rawRoom = u.searchParams.get('salon') || 'monde';
+  const room = rawRoom.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'monde';
+
+  if (lockedRooms.has(room)) {
+    socket.write('HTTP/1.1 423 Locked\r\n\r\n');
+    return socket.destroy();
+  }
+
+  if (!rooms.has(room)) rooms.set(room, new Set());
+  const roomSet = rooms.get(room);
+  if (roomSet.size >= SEC.MAX_PLAYERS_ROOM) {
+    socket.write('HTTP/1.1 503 Room Full\r\n\r\n');
+    return socket.destroy();
+  }
+
+  ipWsCount.set(ip, currentIpConns + 1);
+
+  const accept = crypto
+    .createHash('sha1')
+    .update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+    .digest('base64');
+
+  socket.write(
+    'HTTP/1.1 101 Switching Protocols\r\n' +
+    'Upgrade: websocket\r\n' +
+    'Connection: Upgrade\r\n' +
+    'Sec-WebSocket-Accept: ' + accept + '\r\n\r\n'
+  );
+
+  const client = {
+    id: String(nextId++),
+    socket,
+    ip,
+    room,
+    joinedAt: Date.now(),
+    lastStateTime: Date.now(),
+    lastPos: null,
+    msgCount: 0,
+    msgWindowStart: Date.now(),
+    isAdmin: false,
+    frozen: false,
+    muted: false,
+    playerName: ''
+  };
+  roomSet.add(client);
+
+  wsSend(socket, JSON.stringify({ t: 'welcome', id: client.id, room }));
+  for (const other of roomSet) {
+    if (other.id !== client.id && other.last) {
+      wsSend(socket, JSON.stringify({ t: 'state', id: other.id, d: other.last }));
     }
-    ws.msgCount++;
-    if (ws.msgCount > MAX_MESSAGES_PAR_SECONDE) {
-      ws.close(1008, 'Spam détecté');
-      return;
+  }
+
+  let buf = Buffer.alloc(0);
+  let cleaned = false;
+
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    roomSet.delete(client);
+    if (roomSet.size === 0) rooms.delete(room);
+    const n = (ipWsCount.get(ip) || 1) - 1;
+    if (n <= 0) ipWsCount.delete(ip);
+    else ipWsCount.set(ip, n);
+    broadcast(room, JSON.stringify({ t: 'leave', id: client.id }), client.id);
+  };
+
+  socket.on('data', chunk => {
+    buf = Buffer.concat([buf, chunk]);
+    if (buf.length > SEC.MAX_MSG_BYTES * 2) {
+      cleanup();
+      return wsClose(socket, 1009);
     }
 
-    try {
-      const str = typeof data === 'string' ? data : data.toString('utf8');
-      if (str.length > 2048) return;
-      const brut = JSON.parse(str);
-      const dtSec = (now - ws.dernierMaj) / 1000;
-      const propre = assainirEtat(brut, ws.etat, dtSec);
-      if (propre) {
-        ws.etat = propre;
-        ws.dernierMaj = now;
+    while (buf.length >= 2) {
+      const opcode = buf[0] & 0x0f;
+      const masked = (buf[1] & 0x80) !== 0;
+      let len = buf[1] & 0x7f;
+      let off = 2;
+
+      if (!masked) {
+        cleanup();
+        return wsClose(socket, 1002);
       }
-    } catch (_) {}
+      if (len === 126) {
+        if (buf.length < 4) return;
+        len = buf.readUInt16BE(2);
+        off = 4;
+      } else if (len === 127) {
+        cleanup();
+        return wsClose(socket, 1009);
+      }
+
+      if (len > SEC.MAX_MSG_BYTES) {
+        cleanup();
+        return wsClose(socket, 1009);
+      }
+
+      const need = off + 4 + len;
+      if (buf.length < need) return;
+
+      const mask = buf.slice(off, off + 4);
+      const data = Buffer.alloc(len);
+      for (let i = 0; i < len; i++) data[i] = buf[off + 4 + i] ^ mask[i & 3];
+      buf = buf.slice(need);
+
+      if (opcode === 8) {
+        cleanup();
+        return socket.end();
+      }
+      if (opcode === 9) {
+        try { socket.write(Buffer.from([0x8a, 0])); } catch (e) {}
+        continue;
+      }
+      if (opcode !== 1) continue;
+
+      const now = Date.now();
+      if (now - client.msgWindowStart >= 1000) {
+        client.msgWindowStart = now;
+        client.msgCount = 0;
+      }
+      client.msgCount++;
+      if (client.msgCount > SEC.MAX_MSG_PER_SEC) {
+        cleanup();
+        return wsClose(socket, 1008);
+      }
+
+      try {
+        const m = JSON.parse(data.toString('utf8'));
+        if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
+
+        /* --------------------------------------------------------------------
+           AUTHENTIFICATION MODÉRATEUR EXTRÊME (CHEF)
+           -------------------------------------------------------------------- */
+        if (m.t === 'admin_auth') {
+          if (typeof m.pass === 'string' && m.pass === ADMIN_PASS) {
+            client.isAdmin = true;
+            wsSend(socket, JSON.stringify({
+              t: 'admin_ok',
+              locked: lockedRooms.has(room),
+              bannedCount: bannedIPs.size,
+              players: getPlayersSnapshot(room)
+            }));
+          } else {
+            wsSend(socket, JSON.stringify({ t: 'admin_err', msg: 'Mot de passe Chef incorrect.' }));
+          }
+          continue;
+        }
+
+        /* --------------------------------------------------------------------
+           COMMANDES MODÉRATEUR EXTRÊME (RÉSERVÉES AU CHEF AUTHENTIFIÉ)
+           -------------------------------------------------------------------- */
+        if (m.t === 'admin_cmd') {
+          if (!client.isAdmin) {
+            wsSend(socket, JSON.stringify({ t: 'admin_err', msg: 'Non autorisé.' }));
+            continue;
+          }
+          const cmd = String(m.cmd || '');
+          const targetId = String(m.target || '');
+          const target = targetId ? findClientInRoom(room, targetId) : null;
+
+          if (cmd === 'list') {
+            wsSend(socket, JSON.stringify({
+              t: 'admin_players',
+              locked: lockedRooms.has(room),
+              bannedCount: bannedIPs.size,
+              players: getPlayersSnapshot(room)
+            }));
+          } else if (cmd === 'kick' && target && target.id !== client.id) {
+            const raison = nettoyerTexte(m.reason || 'Expulsé par le Chef', 80);
+            wsSend(target.socket, JSON.stringify({ t: 'mod_action', action: 'kick', reason: raison }));
+            setTimeout(() => wsClose(target.socket, 4001), 150);
+            broadcast(room, JSON.stringify({ t: 'mod_announce', text: `⚡ ${target.playerName || 'Joueur #' + target.id} a été expulsé par le Chef !` }));
+          } else if (cmd === 'ban' && target && target.id !== client.id) {
+            if (target.ip && target.ip !== 'unknown') bannedIPs.add(target.ip);
+            const raison = nettoyerTexte(m.reason || 'Banni définitivement par le Chef', 80);
+            wsSend(target.socket, JSON.stringify({ t: 'mod_action', action: 'ban', reason: raison }));
+            setTimeout(() => wsClose(target.socket, 4003), 150);
+            broadcast(room, JSON.stringify({ t: 'mod_announce', text: `🔨 ${target.playerName || 'Joueur #' + target.id} a été BANNI par le Chef !` }));
+          } else if (cmd === 'unban_all') {
+            bannedIPs.clear();
+            wsSend(socket, JSON.stringify({ t: 'mod_announce', text: '✅ Tous les bannissements IP ont été levés.' }));
+          } else if (cmd === 'freeze' && target && target.id !== client.id) {
+            target.frozen = !target.frozen;
+            wsSend(target.socket, JSON.stringify({ t: 'mod_action', action: target.frozen ? 'freeze' : 'unfreeze' }));
+            wsSend(socket, JSON.stringify({
+              t: 'admin_players',
+              locked: lockedRooms.has(room),
+              bannedCount: bannedIPs.size,
+              players: getPlayersSnapshot(room)
+            }));
+          } else if (cmd === 'smite' && target && target.id !== client.id) {
+            wsSend(target.socket, JSON.stringify({ t: 'mod_action', action: 'smite' }));
+            broadcast(room, JSON.stringify({ t: 'mod_announce', text: `🌩️ Le Chef a foudroyé ${target.playerName || 'Joueur #' + target.id} !` }));
+          } else if (cmd === 'tp_to_me' && target && target.id !== client.id && client.lastPos) {
+            target.tpGraceUntil = Date.now() + 3000;
+            target.lastPos = { ...client.lastPos };
+            wsSend(target.socket, JSON.stringify({ t: 'mod_action', action: 'tp', x: client.lastPos.x + 2, y: client.lastPos.y, z: client.lastPos.z + 2 }));
+          } else if (cmd === 'tp_all' && client.lastPos) {
+            let idx = 0;
+            for (const p of roomSet) {
+              if (p.id === client.id) continue;
+              idx++;
+              const ang = (idx / Math.max(1, roomSet.size - 1)) * Math.PI * 2;
+              const tx = client.lastPos.x + Math.cos(ang) * 3.5;
+              const tz = client.lastPos.z + Math.sin(ang) * 3.5;
+              p.tpGraceUntil = Date.now() + 3000;
+              p.lastPos = { x: tx, y: client.lastPos.y, z: tz };
+              wsSend(p.socket, JSON.stringify({ t: 'mod_action', action: 'tp', x: tx, y: client.lastPos.y, z: tz }));
+            }
+            broadcast(room, JSON.stringify({ t: 'mod_announce', text: '🌀 Le Chef a rassemblé tous les joueurs !' }));
+          } else if (cmd === 'announce') {
+            const txt = nettoyerTexte(m.text || '', 140);
+            if (txt) broadcast(room, JSON.stringify({ t: 'mod_announce', text: `👑 [CHEF] ${txt}` }));
+          } else if (cmd === 'toggle_lock') {
+            if (lockedRooms.has(room)) lockedRooms.delete(room);
+            else lockedRooms.add(room);
+            const isLocked = lockedRooms.has(room);
+            broadcast(room, JSON.stringify({ t: 'mod_announce', text: isLocked ? '🔒 Le Chef a verrouillé le serveur !' : '🔓 Le Chef a rouvert le serveur !' }));
+            wsSend(socket, JSON.stringify({
+              t: 'admin_players',
+              locked: isLocked,
+              bannedCount: bannedIPs.size,
+              players: getPlayersSnapshot(room)
+            }));
+          }
+          continue;
+        }
+
+        /* --------------------------------------------------------------------
+           SYNCHRONISATION ÉTAT JOUEUR STANDARD
+           -------------------------------------------------------------------- */
+        if (m.t === 'state') {
+          const cleanState = assainirEtat(m.d, client);
+          if (!cleanState) continue;
+          if (cleanState.name) client.playerName = cleanState.name;
+          if (client.isAdmin) cleanState.isAdmin = true;
+          client.last = cleanState;
+          broadcast(room, JSON.stringify({ t: 'state', id: client.id, d: cleanState }), client.id);
+        }
+      } catch (e) {}
+    }
   });
 
-  ws.on('pong', () => {
-    ws.vivant = true;
-  });
-
-  ws.on('error', () => {});
-
-  ws.on('close', () => {
-    salon.delete(ws);
-    if (!salon.size) salons.delete(nom);
-    const restant = (wsParIp.get(ip) || 1) - 1;
-    if (restant <= 0) wsParIp.delete(ip);
-    else wsParIp.set(ip, restant);
-  });
+  socket.on('close', cleanup);
+  socket.on('error', cleanup);
 });
 
-setInterval(() => {
-  for (const salon of salons.values()) {
-    const msg = JSON.stringify({ peers: [...salon].map((w) => ({ id: w.id, d: w.etat })) });
-    for (const w of salon) {
-      if (w.readyState === 1 && w.bufferedAmount < 65536) w.send(msg);
-    }
-  }
-}, 100);
-
-setInterval(() => {
-  const now = Date.now();
-  for (const [ip, rec] of httpCompteur.entries()) {
-    if (now > rec.reset) httpCompteur.delete(ip);
-  }
-  for (const w of wss.clients) {
-    if (!w.vivant) {
-      w.terminate();
-      continue;
-    }
-    w.vivant = false;
-    w.ping();
-  }
-}, 30000);
-
-server.listen(PORT, () => console.log(`Aetheria sécurisé : http://localhost:${PORT}`));
+server.listen(PORT, () => console.log('Aetheria sécurisé + Mode Modérateur Extrême sur http://localhost:' + PORT));
