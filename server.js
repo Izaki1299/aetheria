@@ -12,12 +12,19 @@ const FICHIERS = {
   '/story.js': ['story.js', 'text/javascript'],
   '/net.js': ['net.js', 'text/javascript'],
   '/world.js': ['world.js', 'text/javascript'],
+  '/talk.js': ['talk.js', 'text/javascript'],
+  '/modeles.js': ['modeles.js', 'text/javascript'],
+  '/anime.js': ['anime.js', 'text/javascript'],
+  '/plus2.js': ['plus2.js', 'text/javascript'],
+  '/plus.js': ['plus.js', 'text/javascript'],
+  '/models.js': ['models.js', 'text/javascript'],
 };
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   const voix = url.match(/^\/voix\/([a-z0-9]+\.mp3)$/);
-  const f = voix ? ['voix/' + voix[1], 'audio/mpeg'] : FICHIERS[url];
+  const mod = url.match(/^\/modeles\/([a-z]+\.vrm)$/);
+  const f = voix ? ['voix/' + voix[1], 'audio/mpeg'] : mod ? ['modeles/' + mod[1], 'model/gltf-binary'] : FICHIERS[url];
   if (!f || !fs.existsSync(path.join(__dirname, 'public', f[0]))) { res.writeHead(404); return res.end('Introuvable'); }
   res.writeHead(200, { 'Content-Type': f[1] + '; charset=utf-8', 'Cache-Control': 'no-cache' });
   fs.createReadStream(path.join(__dirname, 'public', f[0])).pipe(res);
