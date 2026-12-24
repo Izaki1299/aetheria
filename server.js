@@ -5,20 +5,13 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
-
-/* ============================================================================
-   MOT DE PASSE CHEF / MODÉRATEUR EXTRÊME (modifiable via variable d'env ADMIN_PASS)
-   ============================================================================ */
 const ADMIN_PASS = process.env.ADMIN_PASS || 'AETHERIA-CHEF-2026';
 
-/* ============================================================================
-   1. CONFIGURATION DE SÉCURITÉ & ANTI-TRICHE
-   ============================================================================ */
 const SEC = {
   MAX_MSG_BYTES: 8192,
   MAX_MSG_PER_SEC: 30,
   MAX_CONN_PER_IP: 4,
-  MAX_HTTP_PER_MIN: 200,
+  MAX_HTTP_PER_MIN: 300,
   MAX_PLAYERS_ROOM: 24,
   MAX_COORD: 5000,
   MAX_SPEED_PER_SEC: 95,
@@ -58,7 +51,7 @@ const TYPES = {
 
 const ipHttpHits = new Map();
 const ipWsCount = new Map();
-const bannedIPs = new Set(); // Liste noire des IP bannies par le Chef
+const bannedIPs = new Set();
 
 setInterval(() => ipHttpHits.clear(), 60_000).unref();
 
@@ -73,7 +66,7 @@ function getClientIP(req) {
 function nettoyerTexte(str, maxLen = 64) {
   if (typeof str !== 'string') return '';
   return str
-    .replace(/[\u0000-\u001F\u007F<>\"'&]/g, '')
+    .replace(/[\u0000-\u001F\u007F<>"'&]/g, '')
     .trim()
     .slice(0, maxLen);
 }
@@ -103,7 +96,6 @@ function assainirEtat(raw, client) {
     }
   }
 
-  /* Si le joueur est figé par le Chef, on bloque ses déplacements */
   if (client.frozen && client.lastPos) {
     clean.x = client.lastPos.x;
     clean.y = client.lastPos.y;
@@ -134,9 +126,6 @@ function assainirEtat(raw, client) {
   return clean;
 }
 
-/* ============================================================================
-   2. SERVEUR HTTP AVEC EN-TÊTES DE SÉCURITÉ
-   ============================================================================ */
 const server = http.createServer((req, res) => {
   const ip = getClientIP(req);
   if (bannedIPs.has(ip)) {
@@ -156,7 +145,7 @@ const server = http.createServer((req, res) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self' https://cdn.jsdelivr.net https://unpkg.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:;"
+    "default-src * 'unsafe-inline' 'unsafe-eval' data: blob: ws: wss:;"
   );
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -190,9 +179,6 @@ const server = http.createServer((req, res) => {
   });
 });
 
-/* ============================================================================
-   3. RELAI WEBSOCKET MULTIJOUEUR + SYSTÈME MODÉRATEUR EXTRÊME (CHEF)
-   ============================================================================ */
 const rooms = new Map();
 const lockedRooms = new Set();
 
@@ -245,7 +231,6 @@ function getPlayersSnapshot(room) {
       name: c.playerName || ('Joueur #' + c.id),
       isAdmin: !!c.isAdmin,
       frozen: !!c.frozen,
-      muted: !!c.muted,
       ip: c.ip ? c.ip.replace(/(\d+)\.(\d+)$/, 'xxx.xxx') : 'local',
       x: c.lastPos ? Math.round(c.lastPos.x) : 0,
       y: c.lastPos ? Math.round(c.lastPos.y) : 0,
@@ -326,7 +311,6 @@ server.on('upgrade', (req, socket) => {
     msgWindowStart: Date.now(),
     isAdmin: false,
     frozen: false,
-    muted: false,
     playerName: ''
   };
   roomSet.add(client);
@@ -416,9 +400,6 @@ server.on('upgrade', (req, socket) => {
         const m = JSON.parse(data.toString('utf8'));
         if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
 
-        /* --------------------------------------------------------------------
-           AUTHENTIFICATION MODÉRATEUR EXTRÊME (CHEF)
-           -------------------------------------------------------------------- */
         if (m.t === 'admin_auth') {
           if (typeof m.pass === 'string' && m.pass === ADMIN_PASS) {
             client.isAdmin = true;
@@ -434,9 +415,6 @@ server.on('upgrade', (req, socket) => {
           continue;
         }
 
-        /* --------------------------------------------------------------------
-           COMMANDES MODÉRATEUR EXTRÊME (RÉSERVÉES AU CHEF AUTHENTIFIÉ)
-           -------------------------------------------------------------------- */
         if (m.t === 'admin_cmd') {
           if (!client.isAdmin) {
             wsSend(socket, JSON.stringify({ t: 'admin_err', msg: 'Non autorisé.' }));
@@ -514,9 +492,6 @@ server.on('upgrade', (req, socket) => {
           continue;
         }
 
-        /* --------------------------------------------------------------------
-           SYNCHRONISATION ÉTAT JOUEUR STANDARD
-           -------------------------------------------------------------------- */
         if (m.t === 'state') {
           const cleanState = assainirEtat(m.d, client);
           if (!cleanState) continue;
@@ -533,4 +508,4 @@ server.on('upgrade', (req, socket) => {
   socket.on('error', cleanup);
 });
 
-server.listen(PORT, () => console.log('Aetheria sécurisé + Mode Modérateur Extrême sur http://localhost:' + PORT));
+server.listen(PORT, () => console.log('Aetheria prêt sur http://localhost:' + PORT));
