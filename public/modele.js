@@ -1,7 +1,7 @@
 /* Modèles 3D importés :
    - models/perso.glb (votre héroïne)
    - models/dragon.glb (Dragon Fée Céleste Bleu)
-   - models/meiko.glb (votre modèle Meshy AI Sakura Radiance — UNIQUEMENT pour les villageois et donneurs de quêtes)
+   - models/meiko.glb (votre modèle Meshy AI Sakura Radiance — appliqué sur TOUS les villageois et donneurs de quêtes)
    Les 4 anciens PNJ (Meiko, Sélène, Aoi, Riku) sont masqués/retirés et TOUS les ennemis/monstres gardent leur apparence d'origine. */
 (()=>{const TAILLE=2.45,TOURNE=0;
 if(!THREE.GLTFLoader)return;const loader=new THREE.GLTFLoader(),mixers=[];
@@ -67,7 +67,6 @@ function activerRenduUnreal(){
   if(!scene.fog)scene.fog=new THREE.FogExp2(0x1b2836,0.0042);
 }
 
-/* Nuances subtiles de cheveux/tenue pour différencier chaque villageoise */
 const TEINTES_VILLAGEOISES=[
   null,         /* Original Sakura pêche-doré */
   '#ffd6e7',   /* Rose sakura clair */
@@ -475,8 +474,8 @@ function trouverGroupeDragon(){
 
 /* ============================================================================
    4. SUPPRESSION DES 4 ANCIENS PNJ (Meiko, Sélène, Aoi, Riku)
-      ET REMPLACEMENT STRICTEMENT LIMITÉ AUX VILLAGEOIS & DONNEURS DE QUÊTES
-      (AUCUN ENNEMI / MONSTRE / BOSS / CRÉATURE HOSTILE N'EST TOUCHÉ)
+      ET REMPLACEMENT DE TOUS LES VILLAGEOIS & DONNEURS DE QUÊTES
+      (DÉTECTION GÉOMÉTRIQUE DES HUMANOÏDES DU VILLAGE/CHÂTEAU/QUÊTES + LISTES)
    ============================================================================ */
 const NOMS_4_ANCIENS=new Set(['meiko','sélène','selene','aoi','riku']);
 
@@ -496,7 +495,6 @@ setTimeout(supprimerLes4AnciensPNJ,2000);
 
 const pnjRemplaces=new WeakSet();
 
-/* Collecte tous les objets liés de près ou de loin aux ennemis/monstres/boss du jeu */
 function collecterObjetsEnnemis(){
   const setEnnemis=new Set();
   const ajouterArbre=item=>{
@@ -522,7 +520,6 @@ const REGEX_ENNEMIS=/slime|goblin|gobelin|loup|wolf|squelette|skeleton|orc|troll
 function estEnnemiOuMonstre(obj,setEnnemis){
   if(!obj)return true;
   if(setEnnemis&&setEnnemis.has(obj))return true;
-
   let cur=obj;
   while(cur){
     if(setEnnemis&&setEnnemis.has(cur))return true;
@@ -535,50 +532,49 @@ function estEnnemiOuMonstre(obj,setEnnemis){
     ))return true;
     cur=cur.parent;
   }
-
-  /* Vérifie aussi si un enfant du groupe porte une barre de vie (Mesh rouge/vert flottant) ou un nom de monstre */
-  let aBarreDeVieOuNomHostile=false;
-  obj.traverse(c=>{
-    const cnm=(c.name||'').toLowerCase();
-    if(REGEX_ENNEMIS.test(cnm))aBarreDeVieOuNomHostile=true;
-    if(c.isMesh&&c.geometry&&c.geometry.type==='PlaneGeometry'&&c.position.y>1.6){
-      aBarreDeVieOuNomHostile=true;
-    }
-  });
-  return aBarreDeVieOuNomHostile;
+  return false;
 }
 
 function estVillageoisOuQuete(obj,setEnnemis){
   if(!obj||!obj.isGroup||obj===hero||pnjRemplaces.has(obj))return false;
   if(dragonObjActif&&obj===dragonObjActif)return false;
+  if(obj.name==='UE_CinematicRig')return false;
   const nom=(obj.name||'').trim().toLowerCase();
   if(NOMS_4_ANCIENS.has(nom))return false;
-
-  /* 1. Rejet absolu si c'est un ennemi/monstre/boss */
   if(estEnnemiOuMonstre(obj,setEnnemis))return false;
 
-  /* 2. Vérifie les listes officielles de PNJ / Villageois / Quêtes du jeu */
-  let dansListePNJ=false;
+  /* 1. Listes explicites si présentes */
   try{
     const verifierListe=lst=>Array.isArray(lst)&&lst.some(item=>{
       const c=item&&(item.group||item.mesh||item.obj||item);
       return c===obj;
     });
-    if(verifierListe(typeof npcs!=='undefined'?npcs:null))dansListePNJ=true;
-    if(verifierListe(typeof villagers!=='undefined'?villagers:null))dansListePNJ=true;
-    if(verifierListe(typeof questGivers!=='undefined'?questGivers:null))dansListePNJ=true;
-    if(verifierListe(typeof pnj!=='undefined'?pnj:null))dansListePNJ=true;
+    if(verifierListe(typeof npcs!=='undefined'?npcs:null))return true;
+    if(verifierListe(typeof villagers!=='undefined'?villagers:null))return true;
+    if(verifierListe(typeof questGivers!=='undefined'?questGivers:null))return true;
+    if(verifierListe(typeof pnj!=='undefined'?pnj:null))return true;
   }catch(e){}
 
-  if(dansListePNJ)return true;
   if(obj.userData&&(obj.userData.isVillager||obj.userData.isNPC||obj.userData.dialogue||obj.userData.quest))return true;
 
-  /* 3. Fallback prudent : uniquement les PNJ pacifiques avec étiquette Sprite et au moins 8 morceaux de corps humanoïde */
-  const aUneEtiquette=obj.children.some(c=>c.isSprite);
-  if(aUneEtiquette){
-    let meshCount=0;
-    obj.traverse(m=>{if(m.isMesh)meshCount++;});
-    if(meshCount>=8&&meshCount<=26)return true;
+  /* 2. Détection géométrique des PNJ humanoïdes (les villageois et PNJ de quêtes dans world.js
+        sont des THREE.Group de 4 à 24 meshes de taille ~1.5 à 3.0 unités, avec ou sans étiquette) */
+  let meshCount=0,sphereCount=0,boxCount=0;
+  obj.traverse(m=>{
+    if(m.isMesh){
+      meshCount++;
+      const gt=(m.geometry&&m.geometry.type)||'';
+      if(gt.includes('Sphere'))sphereCount++;
+      if(gt.includes('Box')||gt.includes('Cylinder'))boxCount++;
+    }
+  });
+  if(meshCount<4||meshCount>28)return false;
+  /* Un humanoïde procédural dans Aetheria a au moins une tête (Sphere) et un corps/membres (Box/Cylinder) */
+  if(sphereCount>=1&&boxCount>=2){
+    const b=new THREE.Box3().setFromObject(obj);
+    const h=b.max.y-b.min.y;
+    const w=Math.max(b.max.x-b.min.x,b.max.z-b.min.z);
+    if(h>=1.3&&h<=3.6&&w<=2.4)return true;
   }
   return false;
 }
@@ -619,7 +615,7 @@ function scannerTousVillageoisEtQuetes(){
 }
 setTimeout(scannerTousVillageoisEtQuetes,500);
 setTimeout(scannerTousVillageoisEtQuetes,2000);
-setInterval(scannerTousVillageoisEtQuetes,4500);
+setInterval(scannerTousVillageoisEtQuetes,4000);
 
 setTimeout(()=>{activerRenduUnreal();sublimerMateriauxUE(scene);},600);
 
