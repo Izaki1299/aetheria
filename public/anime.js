@@ -24,10 +24,52 @@ if(f)for(let i=0;i<19;i++){const q=1.75+i/18*2.8,x=Math.sin(q),z=Math.cos(q),w=(
 if(f)for(const s of[-1,1]){bone([s*.16,.1,.1],[s*.19,-.14,.1],.03,.022,hair,h);bone([s*.19,-.14,.1],[s*.15,-.38,.13],.022,.002,hair,h)}
 else for(let i=0;i<16;i++){const q=i*2.4,r=.13+(i%3)*.025;bone([Math.sin(q)*.1,.14,Math.cos(q)*.1-.03],[Math.sin(q)*r*1.6,.17+(i%4)*.035,Math.cos(q)*r*1.3-.07],.06,.003,hair,h)}
 if(o.beard)for(let i=-3;i<=3;i++)mesh(ball(.028),hair,i*.028,-.17+i*i*.006,.14-i*i*.006,h);
+/* détails 3D du visage : yeux en volume, iris brillants, nez, oreilles et mèches séparées */
+const eyeWhite=toon(0xfff8f2,{roughness:.22}),irisM=toon(col),pupil=toon(0x171326),shine=new T.MeshBasicMaterial({color:0xffffff});
+for(const side of[-1,1]){
+  const ex=side*.073;
+  mesh(new T.SphereGeometry(.052,20,16),eyeWhite,ex,.018,.158,h).scale.set(1.12,.78,.42);
+  mesh(new T.SphereGeometry(.031,20,16),irisM,ex,.014,.177,h).scale.set(.82,1.08,.42);
+  mesh(new T.SphereGeometry(.016,16,12),pupil,ex,.012,.188,h).scale.set(.8,1.05,.4);
+  mesh(new T.SphereGeometry(.009,12,8),shine,ex-.009,.027,.194,h);
+  mesh(new T.SphereGeometry(.006,10,8),shine,ex+.009,-.002,.194,h);
+  const brow=bone([ex-.047,.09,.145],[ex+.045,.105,.145],.012,.009,hair,h);
+  mesh(new T.SphereGeometry(.052,16,12),skin,side*.205,-.015,0,h).scale.set(.55,.8,.42);
+}
+mesh(new T.SphereGeometry(.018,12,10),skin,0,-.045,.18,h).scale.set(.7,.55,.55);
+/* col, galons, ceinture et finitions du costume */
+mesh(new T.TorusGeometry(.105,.018,8,32),gold,0,1.865,.015,g).rotation.x=1.48;
+mesh(new T.TorusGeometry(.145,.012,8,32),gold,0,1.34,.005,g).rotation.x=1.52;
+mesh(new T.OctahedronGeometry(.045),gold,0,1.28,.17,g).rotation.z=.2;
+for(const side of[-1,1]){
+  mesh(new T.TorusGeometry(.047,.009,6,20),gold,side*.205,1.79,0,g).rotation.y=Math.PI/2;
+  mesh(new T.SphereGeometry(.025,12,8),gold,side*.205,1.79,.018,g);
+  mesh(new T.TorusGeometry(.052,.012,6,20),gold,side*.105,.78,0,g).rotation.x=1.55;
+  /* petits ornements de cheveux */
+  mesh(new T.SphereGeometry(.025,12,8),gold,side*.155,.11,.14,h);
+}
+/* mèches latérales modelées individuellement pour une silhouette anime plus lisible */
+for(const side of[-1,1]){
+  const lock=mesh(new T.SphereGeometry(.075,16,12),hair,side*.145,-.055,.075,h);lock.scale.set(.58,2.1,.72);lock.rotation.z=side*.16;
+  const tip=mesh(new T.ConeGeometry(.045,.19,12),hair,side*.155,-.27,.09,h);tip.rotation.z=side*.12;
+}
 const ink=[];g.traverse(q=>{if(q.isMesh&&q.material!==u.faceMat&&q.material.side!==T.DoubleSide)ink.push(q)});for(const q of ink)q.add(new T.Mesh(q.geometry,inkM));
-u.mouth=new T.Group();h.add(u.mouth);u.hat=new T.Group();h.add(u.hat);g.userData=u;return g};
+u.mouth=new T.Group();h.add(u.mouth);u.hat=new T.Group();h.add(u.hat);
+/* bonnet d'hiver festif : rouge, bordure ivoire et pompon ; masqué hors événement */
+const santa= new T.Group();santa.position.y=.17;u.hat.add(santa);
+mesh(new T.ConeGeometry(.105,.24,18),toon(0xc92f48),0,.105,-.005,santa).rotation.z=.18;
+mesh(new T.TorusGeometry(.105,.022,8,24),toon(0xfff1dc),0,.018,0,santa).rotation.x=1.55;
+mesh(new T.SphereGeometry(.035,12,10),toon(0xfff5e8),.025,.23,0,santa);
+u.hat.userData.santa=santa;g.userData=u;return g};
 person=o=>anime(o);
-for(const f of folk){const n=anime(VILLAGERS[f.i][3]);n.position.copy(f.g.position);n.rotation.copy(f.g.rotation);n.userData.hat.visible=false;scene.remove(f.g);scene.add(n);f.g=n}
+for(const f of folk){const n=anime(VILLAGERS[f.i][3]);n.position.copy(f.g.position);n.rotation.copy(f.g.rotation);n.userData.hat.visible=!!noelOn;scene.remove(f.g);scene.add(n);f.g=n}
+/* les héroïnes de l'histoire utilisent elles aussi les personnages anime 3D */
+if(typeof CAST!=='undefined')for(const [key,c] of Object.entries(CAST))if(key!=='hero'&&c.look){
+  const old=c.g,idx=Object.keys(CAST).indexOf(key),palette=[0x8a5ac8,0x4f8fd0,0x42a88a,0x9b477e,0xc58a42];
+  const n=anime({skin:[0,1,2,0,1][idx%5],hair:[1,3,0,4,2][idx%5],hairC:[0x30213f,0x7b3828,0x263e59,0x382b22,0x9a542d][idx%5],top:palette[idx%5],pants:0x302b49,dress:true});
+  n.position.copy(old.position);n.rotation.copy(old.rotation);n.userData.hat.visible=!!noelOn;scene.remove(old);scene.add(n);
+  c.g=n;c.faces=n.userData.faces;c.mat=n.userData.faceMat;c.head=n.userData.head;c.armL=n.userData.armL;c.armR=n.userData.armR;c.legL=n.userData.legL;c.legR=n.userData.legR;
+}
 /* maisons */
 const tx=(r,fn)=>{const c=document.createElement('canvas');c.width=c.height=256;fn(c.getContext('2d'));const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(r,r);t.anisotropy=8;return t};
 const speck=(g,base)=>{g.fillStyle=base;g.fillRect(0,0,256,256);for(let i=0;i<1400;i++){g.fillStyle=`rgba(90,70,50,${R2()*.18})`;g.fillRect(R2()*256,R2()*256,3,3)}};
