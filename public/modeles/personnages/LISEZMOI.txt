@@ -1,0 +1,2 @@
+Modèles de personnages Aetheria au format glTF binaire (.glb).
+Ils sont chargés par ../modeles.js et constituent des assets 3D distincts du code de rendu.
