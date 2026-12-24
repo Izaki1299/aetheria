@@ -1,16 +1,14 @@
-/* Modèles 3D importés : models/perso.glb (héroïne), models/dragon.glb (monture dragon), meiko.glb, selene.glb, aoi.glb, riku.glb.
-   Inclut également le pipeline de rendu graphique style Unreal Engine (ACES Filmic, HDRI PBR, ombres douces, éclairage cinématographique). */
-(()=>{const TAILLE=2.45,TOURNE=0; /* mettre Math.PI si le modèle avance à reculons */
+/* Modèles 3D importés : models/perso.glb (héroïne), models/dragon.glb (Dragon Fée Céleste Bleu), meiko.glb, selene.glb, aoi.glb, riku.glb.
+   Inclut le pipeline graphique style Unreal Engine (ACES Filmic, HDRI PBR, ombres douces 2048x2048). */
+(()=>{const TAILLE=2.45,TOURNE=0;
 if(!THREE.GLTFLoader)return;const loader=new THREE.GLTFLoader(),mixers=[];
 
 /* ============================================================================
-   1. PIPELINE GRAPHIQUE STYLE UNREAL ENGINE (ACES Filmic + PBR HDRI + Ombres)
+   1. RENDU GRAPHIQUE STYLE UNREAL ENGINE (ACES Filmic + HDRI PBR + Ombres)
    ============================================================================ */
 let envTexUE=null;
 function activerRenduUnreal(){
   if(typeof renderer==='undefined'||!renderer||typeof scene==='undefined'||!scene)return;
-
-  /* Tone Mapping ACES Filmic (identique à la courbe colorimétrique d'Unreal Engine) */
   if(THREE.ACESFilmicToneMapping!==undefined){
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.18;
@@ -20,100 +18,58 @@ function activerRenduUnreal(){
   }else if(THREE.SRGBColorSpace!==undefined&&renderer.outputColorSpace!==undefined){
     renderer.outputColorSpace=THREE.SRGBColorSpace;
   }
-
-  /* Ombres douces haute définition (PCFSoftShadowMap) */
   renderer.shadowMap.enabled=true;
-  if(THREE.PCFSoftShadowMap!==undefined){
-    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  }
+  if(THREE.PCFSoftShadowMap!==undefined)renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
-  /* Génération d'une carte d'environnement HDRI procédurale (ciel atmosphérique + rebond sol)
-     pour des reflets PBR réalistes sur les métaux, les écailles du dragon, la peau et les vêtements */
   if(THREE.PMREMGenerator&&!envTexUE){
     try{
       const pmrem=new THREE.PMREMGenerator(renderer);
       pmrem.compileEquirectangularShader();
       const envScene=new THREE.Scene();
-
-      /* Dôme de ciel réaliste (zénith bleu profond, horizon doré chaud, sol terre sombre) */
       const skyGeo=new THREE.SphereGeometry(40,32,16);
-      const pos=skyGeo.attributes.position;
-      const cols=[];
-      const cZenith=new THREE.Color(0x28568f);
-      const cHorizon=new THREE.Color(0xf6d3a5);
-      const cGround=new THREE.Color(0x1e261d);
-      const tmp=new THREE.Color();
+      const pos=skyGeo.attributes.position,cols=[];
+      const cZenith=new THREE.Color(0x28568f),cHorizon=new THREE.Color(0xf6d3a5),cGround=new THREE.Color(0x1e261d),tmp=new THREE.Color();
       for(let i=0;i<pos.count;i++){
         const y=pos.getY(i)/40;
-        if(y>=0){
-          tmp.copy(cHorizon).lerp(cZenith,Math.pow(y,0.65));
-        }else{
-          tmp.copy(cHorizon).lerp(cGround,Math.min(1,Math.pow(-y,0.45)*1.6));
-        }
+        if(y>=0)tmp.copy(cHorizon).lerp(cZenith,Math.pow(y,0.65));
+        else tmp.copy(cHorizon).lerp(cGround,Math.min(1,Math.pow(-y,0.45)*1.6));
         cols.push(tmp.r,tmp.g,tmp.b);
       }
       skyGeo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
-      const skyMat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide});
-      envScene.add(new THREE.Mesh(skyGeo,skyMat));
-
-      /* Disque solaire HDR pour les reflets spéculaires nets */
-      const sunDisc=new THREE.Mesh(
-        new THREE.SphereGeometry(2.5,16,16),
-        new THREE.MeshBasicMaterial({color:new THREE.Color(4.5,3.8,2.6)})
-      );
+      envScene.add(new THREE.Mesh(skyGeo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
+      const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2.5,16,16),new THREE.MeshBasicMaterial({color:new THREE.Color(4.5,3.8,2.6)}));
       sunDisc.position.set(18,22,14);
       envScene.add(sunDisc);
-
       envTexUE=pmrem.fromScene(envScene,0.035).texture;
       scene.environment=envTexUE;
       pmrem.dispose();
     }catch(e){}
   }
 
-  /* Éclairage trois points cinématographique (Key Light chaude + Rim Light froide + Hemisphere) */
   if(!scene.getObjectByName('UE_CinematicRig')){
     const rig=new THREE.Group();
     rig.name='UE_CinematicRig';
-
-    const hemi=new THREE.HemisphereLight(0xaecbff,0x2d3325,0.55);
-    rig.add(hemi);
-
+    rig.add(new THREE.HemisphereLight(0xaecbff,0x2d3325,0.55));
     const rimLight=new THREE.DirectionalLight(0x88b8ff,0.85);
     rimLight.position.set(-18,14,-16);
     rig.add(rimLight);
-
     scene.add(rig);
-
-    /* Améliore la résolution et la douceur de la lumière directionnelle principale du jeu */
     scene.traverse(l=>{
       if(l.isDirectionalLight&&l!==rimLight){
         l.intensity=Math.max(l.intensity,1.55);
-        if(l.shadow){
-          l.shadow.mapSize.width=2048;
-          l.shadow.mapSize.height=2048;
-          l.shadow.bias=-0.0004;
-          l.shadow.normalBias=0.02;
-        }
+        if(l.shadow){l.shadow.mapSize.width=2048;l.shadow.mapSize.height=2048;l.shadow.bias=-0.0004;l.shadow.normalBias=0.02;}
       }
     });
   }
-
-  /* Brouillard atmosphérique exponentiel subtil pour la profondeur de champ */
-  if(!scene.fog){
-    scene.fog=new THREE.FogExp2(0x1b2836,0.0042);
-  }
+  if(!scene.fog)scene.fog=new THREE.FogExp2(0x1b2836,0.0042);
 }
 
-/* Enrichit les matériaux d'un modèle 3D avec le rendu PBR Unreal Engine */
 function sublimerMateriauxUE(racine){
   racine.traverse(n=>{
     if(!n.isMesh||!n.material)return;
     const mats=Array.isArray(n.material)?n.material:[n.material];
     mats.forEach(m=>{
-      if(envTexUE&&!m.envMap){
-        m.envMap=envTexUE;
-        m.envMapIntensity=1.25;
-      }
+      if(envTexUE&&!m.envMap){m.envMap=envTexUE;m.envMapIntensity=1.25;}
       if(m.isMeshStandardMaterial||m.isMeshPhysicalMaterial){
         if(m.roughness===undefined||m.roughness>0.85)m.roughness=0.52;
         m.needsUpdate=true;
@@ -121,7 +77,6 @@ function sublimerMateriauxUE(racine){
     });
   });
 }
-
 activerRenduUnreal();
 
 /* ============================================================================
@@ -192,20 +147,13 @@ function axePliAvant(bone,racine){
 }
 
 function creerClipMarche(racine,os){
-  const T=0.80;
-  const times=[0.00, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80];
-  const tracks=[];
-
+  const T=0.80,times=[0.00, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80],tracks=[];
   function pisteRot(bone,angles){
     if(!bone)return;
     const base=bone.quaternion.clone(),axe=axePliAvant(bone,racine),vals=[];
-    for(const a of angles){
-      const q=base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axe,a));
-      vals.push(q.x,q.y,q.z,q.w);
-    }
+    for(const a of angles){const q=base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axe,a));vals.push(q.x,q.y,q.z,q.w);}
     tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',times,vals));
   }
-
   pisteRot(os.cuisseG,[ 0.52,  0.30,  0.00, -0.28, -0.46, -0.25,  0.10,  0.38,  0.52]);
   pisteRot(os.cuisseD,[-0.46, -0.25,  0.10,  0.38,  0.52,  0.30,  0.00, -0.28, -0.46]);
   pisteRot(os.genouG, [-0.08, -0.18, -0.10, -0.05, -0.15, -0.55, -0.78, -0.42, -0.08]);
@@ -218,7 +166,6 @@ function creerClipMarche(racine,os){
   pisteRot(os.coudeG, [ 0.18,  0.14,  0.10,  0.08,  0.10,  0.14,  0.18,  0.20,  0.18]);
   pisteRot(os.brasD,  [ 0.12,  0.12,  0.12,  0.12,  0.12,  0.12,  0.12,  0.12,  0.12]);
   pisteRot(os.coudeD, [ 0.28,  0.28,  0.28,  0.28,  0.28,  0.28,  0.28,  0.28,  0.28]);
-
   return tracks.length?new THREE.AnimationClip('Walk_Feet_Full',T,tracks):null;
 }
 
@@ -228,13 +175,11 @@ function creerClipAssis(racine,os){
     if(!bone)return;
     const base=bone.quaternion.clone(),axe=axePliAvant(bone,racine);
     const q=base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axe,angleAvant));
-    if(angleEcart){
-      q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),angleEcart));
-    }
+    if(angleEcart)q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),angleEcart));
     tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',times,[q.x,q.y,q.z,q.w,q.x,q.y,q.z,q.w]));
   }
-  pisteFixe(os.cuisseG, 1.35, -0.22);
-  pisteFixe(os.cuisseD, 1.35,  0.22);
+  pisteFixe(os.cuisseG, 1.35, -0.26);
+  pisteFixe(os.cuisseD, 1.35,  0.26);
   pisteFixe(os.genouG,-1.40,  0.00);
   pisteFixe(os.genouD,-1.40,  0.00);
   pisteFixe(os.piedG, -0.15,  0.00);
@@ -328,7 +273,7 @@ poser('perso',hero,(w,o,mix,repos,marche,assis,os)=>{
  (function suivre(){
    requestAnimationFrame(suivre);
    const now=performance.now(),dt=Math.min(.05,(now-dernierT)/1000||0);dernierT=now;
-   const surDragon=(typeof flying!=='undefined'&&flying);
+   const surDragon=(typeof flying!=='undefined'&&flying)||(dragonObjActif&&dragonObjActif.visible);
    const surCheval=(typeof riding==='function'&&riding());
    const dist=Math.hypot(hero.position.x-av.x,hero.position.z-av.z);
    const bouge=dist>.005;
@@ -337,7 +282,7 @@ poser('perso',hero,(w,o,mix,repos,marche,assis,os)=>{
    let voulu=repos;
    if(surDragon||surCheval){
      voulu=assis||repos;
-     w.position.y=surDragon?baseY-0.55:baseY-0.35;
+     w.position.y=surDragon?baseY-0.52:baseY-0.35;
    }else{
      if(bouge){
        phasePas+=dt*15.7;
@@ -365,22 +310,34 @@ poser('perso',hero,(w,o,mix,repos,marche,assis,os)=>{
  })();
 });
 
-/* Dragon 3D GLB */
+/* ============================================================================
+   3. REMPLACEMENT GARANTI DU DRAGON BLEU PAR LE DRAGON FÉE CÉLESTE (models/dragon.glb)
+   ============================================================================ */
+/* 'dragon' est une variable lexicale 'let dragon' dans world.js (inaccessible sur window),
+   mais 'wings' est accessible globalement et chaque aile a pour parent exact 'dragon' ! */
 let dragonRemplace=false;
+let dragonObjActif=null;
+
 function trouverGroupeDragon(){
-  if(typeof dragon!=='undefined'&&dragon&&dragon.isObject3D)return dragon;
+  try{if(typeof dragon!=='undefined'&&dragon&&dragon.isObject3D)return dragon;}catch(e){}
+  try{
+    if(typeof wings!=='undefined'&&Array.isArray(wings)&&wings.length>0){
+      const w0=Array.isArray(wings[0])?wings[0][0]:wings[0];
+      if(w0&&w0.parent&&w0.parent.isObject3D)return w0.parent;
+    }
+  }catch(e){}
   const parNom=scene.getObjectByName('Dragon')||scene.getObjectByName('dragon');
   if(parNom)return parNom;
   for(const obj of scene.children){
-    if(obj===hero||!obj.isGroup||obj.children.length<10)continue;
+    if(obj===hero||!obj.isGroup||obj.children.length<8)continue;
     let bleuCount=0;
     obj.traverse(m=>{
       if(m.isMesh&&m.material&&m.material.color){
         const c=m.material.color;
-        if(c.b>0.55&&c.r<0.25)bleuCount++;
+        if(c.b>0.45&&c.r<0.35)bleuCount++;
       }
     });
-    if(bleuCount>=4)return obj;
+    if(bleuCount>=3)return obj;
   }
   return null;
 }
@@ -390,29 +347,26 @@ function trouverGroupeDragon(){
   if(!dObj){requestAnimationFrame(chercherDragon);return;}
   if(dragonRemplace)return;
   dragonRemplace=true;
+  dragonObjActif=dObj;
+
+  /* Capture et masquage immédiat de tous les segments de l'ancien dragon bleu */
+  const anciensMeshes=[];
+  dObj.traverse(n=>{if(n.isMesh||n.isSprite)anciensMeshes.push(n);});
+  anciensMeshes.forEach(n=>{n.visible=false;});
+
   poser('dragon',dObj,(w,o,mix,repos,vol)=>{
-    const interne=new Set(),heroSet=new Set();
-    w.traverse(n=>interne.add(n));
-    hero.traverse(n=>heroSet.add(n));
-    function cacherAncienDragon(){
-      dObj.traverse(n=>{
-        if((n.isMesh||n.isSprite)&&!interne.has(n)&&!heroSet.has(n)){
-          n.visible=false;
-        }
-      });
-    }
-    cacherAncienDragon();
-    w.position.set(0,-1.05,0);
+    anciensMeshes.forEach(n=>{n.visible=false;});
+    w.position.set(0,-0.95,0);
     let courant=repos,av=dObj.position.clone();
     (function suivreDragon(){
       requestAnimationFrame(suivreDragon);
-      cacherAncienDragon();
+      anciensMeshes.forEach(n=>{if(n.visible)n.visible=false;});
       const bouge=Math.hypot(dObj.position.x-av.x,dObj.position.z-av.z)>.02||(typeof flying!=='undefined'&&flying);
       av.copy(dObj.position);
       const voulu=bouge?vol:repos;
       if(voulu&&voulu!==courant){courant&&courant.fadeOut(.2);voulu.reset().fadeIn(.2).play();courant=voulu;}
     })();
-  },7.8);
+  },8.4);
 })();
 
 for(const[f,nom]of[['meiko','Meiko'],['selene','Sélène'],['aoi','Aoi'],['riku','Riku']]){
@@ -420,7 +374,6 @@ for(const[f,nom]of[['meiko','Meiko'],['selene','Sélène'],['aoi','Aoi'],['riku'
  if(g)poser(f,g,w=>g.children.forEach(n=>{if(n!==w&&!n.isSprite)n.visible=false}))
 }
 
-/* Applique également le rendu PBR et les ombres aux décors de la scène */
 setTimeout(()=>{activerRenduUnreal();sublimerMateriauxUE(scene);},600);
 
 let t=performance.now();
