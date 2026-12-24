@@ -13,18 +13,23 @@ const FICHIERS = {
   '/net.js': ['net.js', 'text/javascript'],
   '/world.js': ['world.js', 'text/javascript'],
   '/talk.js': ['talk.js', 'text/javascript'],
-  '/modeles.js': ['modeles.js', 'text/javascript'],
-  '/anime.js': ['anime.js', 'text/javascript'],
-  '/plus2.js': ['plus2.js', 'text/javascript'],
-  '/plus.js': ['plus.js', 'text/javascript'],
   '/models.js': ['models.js', 'text/javascript'],
+  '/volcan.js': ['volcan.js', 'text/javascript'],
+  '/perso.js': ['perso.js', 'text/javascript'],
+  '/menu.js': ['menu.js', 'text/javascript'],
+  '/chateau.js': ['chateau.js', 'text/javascript'],
+  '/modele.js': ['modele.js', 'text/javascript'],
+  '/models/perso.glb': ['models/perso.glb', 'model/gltf-binary'],
+  '/models/meiko.glb': ['models/meiko.glb', 'model/gltf-binary'],
+  '/models/selene.glb': ['models/selene.glb', 'model/gltf-binary'],
+  '/models/aoi.glb': ['models/aoi.glb', 'model/gltf-binary'],
+  '/models/riku.glb': ['models/riku.glb', 'model/gltf-binary'],
 };
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   const voix = url.match(/^\/voix\/([a-z0-9]+\.mp3)$/);
-  const mod = url.match(/^\/modeles\/([a-z]+\.vrm)$/);
-  const f = voix ? ['voix/' + voix[1], 'audio/mpeg'] : mod ? ['modeles/' + mod[1], 'model/gltf-binary'] : FICHIERS[url];
+  const f = voix ? ['voix/' + voix[1], 'audio/mpeg'] : FICHIERS[url];
   if (!f || !fs.existsSync(path.join(__dirname, 'public', f[0]))) { res.writeHead(404); return res.end('Introuvable'); }
   res.writeHead(200, { 'Content-Type': f[1] + '; charset=utf-8', 'Cache-Control': 'no-cache' });
   fs.createReadStream(path.join(__dirname, 'public', f[0])).pipe(res);
