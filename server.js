@@ -5,12 +5,12 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
-const ADMIN_PASS = process.env.ADMIN_PASS || 'AETHERIA-CHEF-2026';
+const ADMIN_PASS = (process.env.ADMIN_PASS || 'AETHERIA-CHEF-2026').trim();
 
 const SEC = {
   MAX_MSG_BYTES: 8192,
-  MAX_MSG_PER_SEC: 30,
-  MAX_CONN_PER_IP: 4,
+  MAX_MSG_PER_SEC: 35,
+  MAX_CONN_PER_IP: 6,
   MAX_HTTP_PER_MIN: 300,
   MAX_PLAYERS_ROOM: 24,
   MAX_COORD: 5000,
@@ -105,7 +105,7 @@ function assainirEtat(raw, client) {
 
   if (typeof clean.x === 'number' && typeof clean.z === 'number') {
     const grace = (now - client.joinedAt) < SEC.TELEPORT_GRACE_MS || (now - (client.tpGraceUntil || 0)) < 0;
-    if (!grace && client.lastPos) {
+    if (!grace && client.lastPos && !client.isAdmin) {
       const dx = clean.x - client.lastPos.x;
       const dz = clean.z - client.lastPos.z;
       const dist = Math.hypot(dx, dz);
@@ -401,10 +401,12 @@ server.on('upgrade', (req, socket) => {
         if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
 
         if (m.t === 'admin_auth') {
-          if (typeof m.pass === 'string' && m.pass === ADMIN_PASS) {
+          const passRecu = typeof m.pass === 'string' ? m.pass.trim() : '';
+          if (passRecu && passRecu === ADMIN_PASS) {
             client.isAdmin = true;
             wsSend(socket, JSON.stringify({
               t: 'admin_ok',
+              silent: !!m.silent,
               locked: lockedRooms.has(room),
               bannedCount: bannedIPs.size,
               players: getPlayersSnapshot(room)
@@ -417,8 +419,13 @@ server.on('upgrade', (req, socket) => {
 
         if (m.t === 'admin_cmd') {
           if (!client.isAdmin) {
-            wsSend(socket, JSON.stringify({ t: 'admin_err', msg: 'Non autorisé.' }));
-            continue;
+            const passFallback = typeof m.pass === 'string' ? m.pass.trim() : '';
+            if (passFallback && passFallback === ADMIN_PASS) {
+              client.isAdmin = true;
+            } else {
+              wsSend(socket, JSON.stringify({ t: 'admin_reauth' }));
+              continue;
+            }
           }
           const cmd = String(m.cmd || '');
           const targetId = String(m.target || '');
