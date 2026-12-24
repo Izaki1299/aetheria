@@ -99,16 +99,16 @@ function person(o){const g=new THREE.Group(),sk=tm(skinC[o.skin]),shirt=tm(o.top
   const hat=new THREE.Group();head_.add(hat);mesh(new THREE.ConeGeometry(.27,.5,20),clothM[0],0,.47,-.03,hat).rotation.z=.25;mesh(new THREE.TorusGeometry(.25,.06,8,24),white_,0,.26,-.02,hat).rotation.x=1.45;mesh(ball(.07),white_,-.07,.73,-.04,hat);parts_.hat=hat;
   g.userData=parts_;return g}
 const VILLAGERS=[
- ['Marius le boulanger',-8,44,{skin:0,hair:0,top:0xf0e6d0,pants:0x6a4a30,beard:1,role:'boulanger',hairStyle:0},'Le pain sort du four. Tu veux sentir ?'],
- ['Sélène la fleuriste',9,42,{skin:0,hair:1,hairC:0xffa77f,top:0xe9a4b8,pants:0x68465b,dress:1,role:'fleuriste',hairStyle:1,ribbon:0xffd5df},'Les fleurs poussent mieux depuis que tu es là.'],
- ['Bastien le forgeron',-12,62,{skin:2,hair:4,top:0x66534a,pants:0x302a2b,beard:1,role:'forgeron'},'Une bonne lame, ça se mérite.'],
- ['Olga la guérisseuse',12,66,{skin:1,hair:2,top:0x6a9c83,pants:0x355a4b,dress:1,role:'guérisseuse',hairStyle:2},'Assieds-toi, tu as l\'air épuisée.'],
- ['Théo le pêcheur',-4,72,{skin:1,hair:3,top:0x527fa5,pants:0x4a4a5a,role:'pêcheur'},'J\'ai raté un poisson grand comme ça.'],
- ['Iris la conteuse',7,30,{skin:2,hair:4,top:0x8865b4,pants:0x45345d,dress:1,role:'conteuse',hairStyle:2},'Chaque étoile a une histoire, si on sait attendre.'],
- ['Gaspard le fermier',-34,48,{skin:0,hair:1,top:0x8a9a40,pants:0x5a4030,role:'fermier'},'Mes moutons n\'en font qu\'à leur tête.'],
- ['Noor la cartographe',34,48,{skin:1,hair:0,top:0xc58a4d,pants:0x3a3050,role:'cartographe'},'Il reste des coins que je n\'ai pas dessinés.'],
- ['Hugo le musicien',0,88,{skin:0,hair:3,top:0xb85b69,pants:0x30294c,role:'musicien'},'Écoute, j\'ai trouvé un nouvel air.'],
- ['Mamie Rosa',5,69,{skin:0,hair:2,top:0x9a7892,pants:0x4a3a4a,dress:1,role:'grand-mère',hairStyle:2},'Viens là, que je te regarde.']];
+ ['Marius le boulanger',-8,44,{skin:0,hair:0,top:0xf0e6d0,pants:0x6a4a30,beard:1},'Le pain sort du four. Tu veux sentir ?'],
+ ['Sélène la fleuriste',9,42,{skin:0,hair:1,top:0xd86a9a,pants:0x553344,dress:1},'Les fleurs poussent mieux depuis que tu es là.'],
+ ['Bastien le forgeron',-12,62,{skin:2,hair:4,top:0x5a4a40,pants:0x2a2a30,beard:1},'Une bonne lame, ça se mérite.'],
+ ['Olga la guérisseuse',12,66,{skin:1,hair:2,top:0x4a8a6a,pants:0x2a4a3a,dress:1},'Assieds-toi, tu as l\'air épuisée.'],
+ ['Théo le pêcheur',-4,72,{skin:1,hair:3,top:0x3a6a9a,pants:0x4a4a5a},'J\'ai raté un poisson grand comme ça.'],
+ ['Iris la conteuse',7,30,{skin:2,hair:4,top:0x7a4ab0,pants:0x332255,dress:1},'Chaque étoile a une histoire, si on sait attendre.'],
+ ['Gaspard le fermier',-34,48,{skin:0,hair:1,top:0x8a9a40,pants:0x5a4030},'Mes moutons n\'en font qu\'à leur tête.'],
+ ['Noor la cartographe',34,48,{skin:1,hair:0,top:0xc87a30,pants:0x3a3050},'Il reste des coins que je n\'ai pas dessinés.'],
+ ['Hugo le musicien',0,88,{skin:0,hair:3,top:0xb03a4a,pants:0x202040},'Écoute, j\'ai trouvé un nouvel air.'],
+ ['Mamie Rosa',5,69,{skin:0,hair:2,top:0x9a6a8a,pants:0x4a3a4a,dress:1},'Viens là, que je te regarde.']];
 const folk=VILLAGERS.map(([name,x,z,o,line],i)=>{const g=person(o);g.position.set(x,H(x,z),z);scene.add(g);return{i,name,g,line,x,z,hx:x,hz:z,tx:x,tz:z,wait:i%4,ph:i*1.7}});
 function critter(o){const g=new THREE.Group(),m=tm(o.c),m2=tm(o.c2??o.c),legs=[];
   oval(m,0,o.h,0,o.w,o.w*.95,o.l,g);oval(m,0,o.h+o.w*.9,o.l*.95,o.head,o.head,o.head,g);oval(m2,0,o.h+o.w*.72,o.l*.95+o.head*.75,o.head*.55,o.head*.45,o.head*.55,g);
@@ -290,6 +290,7 @@ function bossDeath(o,then){const s=o.titan?1:.42,base=v3(o.x,H(o.x,o.z),o.z),a=M
 /* monter sur le dragon */
 const baseDragon=toggleDragon;
 toggleDragon=function(){if(!playing||window.cine)return;if(flying)return baseDragon();
+  if(presBoss()){say('Pas de dragon pendant un combat de boss');return}
   const p=hero.position,from=p.clone(),ground=Math.max(H(p.x,p.z),SEA),face=hero.rotation.y,fwd=v3(Math.sin(face),0,Math.cos(face)),side=v3(fwd.z,0,-fwd.x);let roared=false;dragon.visible=true;
   play(3.6,(f,t,dt)=>{const beat=Math.sin(time*(t<2.6?7:12));for(const[w,s]of wings)w.rotation.z=s*beat*.65;
     if(t<1.8){const u=ease(t/1.8),a=(1-u)*3.6;dragon.position.copy(from).addScaledVector(side,Math.sin(a)*26).addScaledVector(fwd,-Math.cos(a)*(1-u)*30);dragon.position.y=ground+1.7+(1-u)*24;dragon.rotation.set(-(1-u)*.3,face+a*.8,Math.sin(a)*.5);

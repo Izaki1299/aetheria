@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
 <title>Aetheria, les îles d'aurore</title>
-<meta name="claude:search" content="Jeu d'action 3D en monde ouvert, jouable au clavier ou au tactile. On personnalise une héroïne de style anime, on choisit une épée ou une baguette magique, on explore, combat des slimes et ramasse des cristaux.">
+<meta name="claude:search" content="Jeu d'action 3D en monde ouvert, jouable au clavier ou au tactile. On personnalise une héroïne de style anime, on choisit une épée ou une baguette magique, on explore des villages et un volcan en éruption, combat des monstres et des boss, et ramasse des cristaux.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Nunito:wght@500;800&display=swap">
 <style>
@@ -83,7 +83,7 @@ button:disabled{opacity:.45;cursor:default}
   <h2>Arme</h2><div class="row" id="o-weapon"></div>
   <button id="play">Jouer</button>
   <div class="row" style="margin-top:8px"><button id="m-shop">Boutique</button><button id="m-skill">Compétences</button></div>
-  <p>PC : ZQSD, WASD ou flèches pour bouger, glisser pour tourner la caméra, J ou clic pour attaquer, Espace pour sauter, Maj pour courir, F pour le dragon, M pour la carte, 1 à 8 pour changer d'arme, B pour la boutique, K pour les compétences, R et E pour les pouvoirs. Entre dans l'eau pour nager. T, G, V et X lancent les sorts.<br>Mobile : joystick et boutons à l'écran.</p>
+  <p>PC : ZQSD, WASD ou flèches pour bouger, clic droit maintenu (ou glisser au doigt) pour tourner la caméra, J ou clic pour attaquer, Espace pour sauter, Maj pour courir, F pour le dragon, M pour la carte, 1 à 8 pour changer d'arme, B pour la boutique, K pour les compétences, R et E pour les pouvoirs. Entre dans l'eau pour nager. T, G, V et X lancent les sorts.<br>Mobile : joystick et boutons à l'écran.</p>
 </div>
 <div id="panel" hidden><div class="top"><div class="row"><button id="t-shop">Boutique</button><button id="t-skill">Compétences</button></div><button id="closepanel">Fermer</button></div><div id="wallet2"></div><div id="list"></div></div>
 <div id="hud" hidden>
@@ -147,7 +147,7 @@ function H(x,z){let h=baseH(x,z);
     if(q.id==='neige')t=12+(fbm(x*.012,z*.012)-.4)*26+smooth(165,235,d)*(1-smooth(270,330,d))*70*fbm(x*.02,z*.02);
     else if(q.id==='lac')t=-13+smooth(110,200,d)*17+(noise(x*.03,z*.03)-.5)*3+Math.max(0,1-Math.hypot(x-q.x-35,z-q.z+20)/42)*22;
     else if(q.id==='foret')t=4+(fbm(x*.014,z*.014)-.5)*16;
-    else{t=5+(fbm(x*.02,z*.02)-.5)*9*smooth(20,60,d)+Math.pow(Math.max(0,1-Math.max(d,28)/150),1.5)*105-(d<28?(1-d*d/784)*22:0)}
+    else{const c=Math.max(0,1-Math.max(d,32)/140);t=5+(fbm(x*.02,z*.02)-.5)*9+Math.pow(c,1.6)*85-smooth(0,1,(32-d)/12)*18}
     h+=(t-h)*w}
   const wa=1-smooth(75,130,Math.hypot(x,z+640));if(wa)h+=(5-h)*wa;
   const wv=1-smooth(46,72,Math.hypot(x,z-60));if(wv)h+=(1-h)*wv;
@@ -288,6 +288,7 @@ const lavaC=document.createElement('canvas');lavaC.width=lavaC.height=256;
 {const c=lavaC.getContext('2d');c.fillStyle='#e0480c';c.fillRect(0,0,256,256);for(let i=0;i<260;i++){c.fillStyle=['#ffd040','#ff8a10','#7a1c08','#2a0c08'][i%4];c.beginPath();c.ellipse(hash(i,41)*256,hash(i,42)*256,4+hash(i,43)*20,3+hash(i,44)*9,hash(i,45)*6,0,7);c.fill()}}
 const lavaT=new THREE.CanvasTexture(lavaC);lavaT.wrapS=lavaT.wrapT=THREE.RepeatWrapping;
 const lavaM=new THREE.MeshBasicMaterial({map:lavaT}),lavaPools=[];
+
 /* herbe animée autour de l'héroïne, régénérée par petites tranches */
 const GRID=130,STEP=.65,TOTAL=GRID*GRID;
 const blade=new THREE.BufferGeometry();
@@ -702,6 +703,7 @@ const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(256,256),.35,.45,.92);co
 const gamma=new THREE.ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:THREE.CopyShader.vertexShader,
   fragmentShader:'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;vec2 px=vec2(fwidth(vUv.x),fwidth(vUv.y));vec3 n=(texture2D(tDiffuse,vUv+vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv-vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv+vec2(0.,px.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.,px.y)).rgb)*.25;c=max(c+(c-n)*.35,0.);c=pow(c,vec3(1./1.1));float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.14);c=mix(c,c*c*(3.-2.*c),.22);c*=mix(vec3(.95,.98,1.07),vec3(1.06,1.01,.94),smoothstep(.15,.8,l));c*=1.-.45*pow(distance(vUv,vec2(.5)),2.2);gl_FragColor=vec4(c,1.);}'});
 composer.addPass(gamma);
+{const r=composer.render.bind(composer);composer.render=()=>look.quality?R.render(scene,cam):r()}
 gamma.material.extensions.derivatives=true;
 if(R.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget)composer.reset(new THREE.WebGLMultisampleRenderTarget(256,256,{format:THREE.RGBAFormat}));
 let lastQ,playing=false;
@@ -743,7 +745,7 @@ $('play').onclick=()=>{$('play').blur();start(true)};$('back').onclick=()=>start
 function hurt(s,d){if(s.dead||window.cine)return;d*=1+.2*lv('force');s.hp-=d;sfx('hit');s.skin.scale.setScalar(1.18);spark(s.m.position,0xffe08a,14,9);
   if(s.hp<=0){s.dead=s.big?90:25;s.m.visible=false;spark(s.m.position,0xb48cff,s.big?90:30,14,1);sfx('pop');const pts=s.big?5:1,coins=s.big?80:15;reward(pts,coins);say(`${s.name} vaincu : +${pts} point${pts>1?'s':''}, +${coins} éclats`);if(s.onDeath)s.onDeath()}}
 function attack(){
-  if(!playing||cool>0||window.cine)return;
+  if(!playing||window.cine)return;if(cool>0){clearTimeout(attack.t);if(cool<.4)attack.t=setTimeout(attack,cool*1000+20);return}
   if(look.pvp){let best=null,bd=WEAPONS[look.weapon].color?28:3.5;for(const[id,r]of remotes){const d=r.obj.position.distanceTo(hero.position);if(r.v&&d<bd){bd=d;best=id}}
     swings++;target=best;dmgOut=WEAPONS[look.weapon].dmg*4;netSend()}
   if(!playing||cool>0)return;const w=WEAPONS[look.weapon];cool=w.cd;swing=.3;sfx(w.color?'magic':'swing',look.weapon);
@@ -762,14 +764,16 @@ addEventListener('keydown',e=>{if(!playing)return;if(e.code==='Escape'){panel(fa
   if(e.code==='Space'){e.preventDefault();jump()}if(e.code==='KeyJ')attack();if(e.code==='KeyF')toggleDragon();if(e.code==='KeyM')toggleMap();
   const d=/^Digit([1-8])$/.exec(e.code),n=d?save.weapons[d[1]-1]:undefined;if(n!==undefined){look.weapon=n;apply()}});
 addEventListener('keyup',e=>keys[e.code]=0);
-addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+const relache=()=>{for(const k in keys)keys[k]=0;joy.x=joy.y=0;drag=null};
+addEventListener('blur',relache);document.addEventListener('visibilitychange',relache);addEventListener('contextmenu',e=>{e.preventDefault();for(const k in keys)keys[k]=0});
+addEventListener('keyup',e=>{if(e.key==='Meta'||e.key==='Alt')relache()});
 $('mute').onclick=()=>{const on=look.music&&look.fx;look.music=look.fx=on?0:1;initAudio();apply();$('mute').blur()};
 $('atk').onpointerdown=attack;$('jump').addEventListener('pointerdown',jump);
 let drag=null;
-R.domElement.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,m:0};R.domElement.setPointerCapture(e.pointerId)});
-R.domElement.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+R.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==2){if(e.button===0)attack();return}drag={id:e.pointerId,x:e.clientX,y:e.clientY,m:0};R.domElement.setPointerCapture(e.pointerId)});
+R.domElement.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(e.pointerType==='mouse'&&!(e.buttons&2)){drag=null;return}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
   drag.m+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.007;pitch=Math.max(.05,Math.min(1.1,pitch+dy*.005))});
-R.domElement.addEventListener('pointerup',e=>{if(drag&&drag.m<6&&e.pointerType==='mouse')attack();drag=null});
+R.domElement.addEventListener('pointerup',e=>{drag=null});
 R.domElement.addEventListener('pointercancel',()=>drag=null);
 const stick=$('stick');
 function move(e){const r=stick.getBoundingClientRect();let x=(e.clientX-r.left-56)/44,y=(e.clientY-r.top-56)/44;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}
@@ -785,7 +789,7 @@ addEventListener('resize',size);
 
 let last=performance.now(),time=0,ouchAt=0;
 function loop(now){
-  requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;if(window.aetheriaMixers)window.aetheriaMixers.forEach(m=>m.update(dt));U.time.value=time;
+  requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;U.time.value=time;
   const p=hero.position;
   lavaT.offset.set(time*.012,time*.02);mirror.material.uniforms.time.value=time*.5;
   {const near=Math.hypot(p.x-500,p.z+460)<520&&!look.quality;mirror.visible=near;water.visible=!near;const night=SKIES[look.sky].night;mirror.material.uniforms.sunColor.value.copy(U.sunC.value).multiplyScalar(1-night*.6)}
@@ -873,7 +877,7 @@ function loop(now){
   else legL.rotation.z=legR.rotation.z=0;
   if(playing)mapTick();sun.target.position.copy(p);
   if(typeof storyTick==='function'){storyTick(dt);storyCamera(dt)}
-  if(look.quality)R.render(scene,cam);else composer.render();
+  composer.render();
 }
 /* carte : image du monde calculée une fois */
 const MAP=240,mapC=document.createElement('canvas');mapC.width=mapC.height=MAP;
@@ -899,7 +903,7 @@ $('help').onclick=()=>{toggleMap();$('help').blur()};$('mini').onclick=()=>toggl
 
 /* dragon */
 let flying=false;
-function toggleDragon(){if(!playing)return;const p=hero.position;
+function toggleDragon(){if(!playing)return;if(!flying&&presBoss()){say('Pas de dragon pendant un combat de boss');return}const p=hero.position;
   if(false){return}
   flying=!flying;dragon.visible=flying;air=flying?0:1;vy=0;if(flying)p.y=Math.max(p.y,H(p.x,p.z),SEA)+5;
   $('jump').textContent=flying?'Monter':'Saut';$('down').hidden=!flying;$('dragonBtn').textContent=flying?'Atterrir':'Dragon';spark(p,0x80e0ff,45,12,1,0);sfx('portal');if(flying)say('Espace pour monter, C pour descendre')}
@@ -910,7 +914,7 @@ hold('jump','up');hold('down','dn');
 /* multijoueur : chacun publie sa position, les autres la dessinent */
 let room=null,myPeer=null,swings=0,target=null,dmgOut=0,netAt=0;
 const remotes=new Map();
-function avatar(look_){const g=hero.clone(true),mine=new Map(),sk=SKINS[look_[4]]||SKINS[0];const dr=OUTFITS[look_[0]]||OUTFITS[0],ha=HAIRS[look_[1]]||HAIRS[0];
+function avatar(look_){window.glbSwap?.(false);queueMicrotask(()=>window.glbSwap?.(true));const g=hero.clone(true),mine=new Map(),sk=SKINS[look_[4]]||SKINS[0];const dr=OUTFITS[look_[0]]||OUTFITS[0],ha=HAIRS[look_[1]]||HAIRS[0];
   g.traverse(o=>{if(o.isMesh&&[dress,capeM,hairM,backM,trim].includes(o.material)){let m=mine.get(o.material);if(!m){m=o.material.clone();m.userData=o.material.userData;paint(m,o.material===trim?sk.trim:(o.material===hairM||o.material===backM?ha:dr)[1]);mine.set(o.material,m)}o.material=m}
     if(o.name.startsWith('st'))o.visible=o.name==='st'+look_[2];if(o.name.startsWith('w'))o.visible=o.name==='w'+look_[3];if(o.name.startsWith('ac_'))o.visible=o.name==='ac_'+sk.acc});
   scene.add(g);return g}
@@ -938,10 +942,11 @@ hero.position.y=H(0,0);size();requestAnimationFrame(loop);
 <script src="world.js"></script>
 <script src="talk.js"></script>
 <script src="models.js"></script>
-<script src="plus.js"></script>
-<script src="anime.js"></script>
-<script src="plus2.js"></script>
+<script src="volcan.js"></script>
+<script src="perso.js"></script>
+<script src="menu.js"></script>
+<script src="chateau.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="modeles.js"></script>
+<script src="modele.js"></script>
 
 </body></html>
