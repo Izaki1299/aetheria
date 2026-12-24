@@ -1,8 +1,8 @@
 /* Modèles 3D importés :
    - models/perso.glb (votre héroïne)
    - models/dragon.glb (Dragon Fée Céleste Bleu)
-   - models/meiko.glb (votre modèle Meshy AI Sakura Radiance — appliqué sur TOUS les villageois et donneurs de quêtes)
-   Les 4 anciens PNJ (Meiko, Sélène, Aoi, Riku) sont masqués/retirés et TOUS les ennemis/monstres gardent leur apparence d'origine. */
+   - models/meiko.glb (votre modèle Meshy AI Sakura Radiance — UNIQUEMENT pour les villageois et donneurs de quêtes)
+   Les 4 anciens PNJ (Meiko, Sélène, Aoi, Riku) sont masqués/retirés et TOUS les ennemis/monstres et armes restent intacts. */
 (()=>{const TAILLE=2.45,TOURNE=0;
 if(!THREE.GLTFLoader)return;const loader=new THREE.GLTFLoader(),mixers=[];
 
@@ -474,8 +474,8 @@ function trouverGroupeDragon(){
 
 /* ============================================================================
    4. SUPPRESSION DES 4 ANCIENS PNJ (Meiko, Sélène, Aoi, Riku)
-      ET REMPLACEMENT DE TOUS LES VILLAGEOIS & DONNEURS DE QUÊTES
-      (DÉTECTION GÉOMÉTRIQUE DES HUMANOÏDES DU VILLAGE/CHÂTEAU/QUÊTES + LISTES)
+      ET REMPLACEMENT STRICT DES VILLAGEOIS & DONNEURS DE QUÊTES UNIQUEMENT
+      (JAMAIS LES ARMES, NI HERO, NI LES ENNEMIS, NI LES DÉCORS)
    ============================================================================ */
 const NOMS_4_ANCIENS=new Set(['meiko','sélène','selene','aoi','riku']);
 
@@ -494,6 +494,19 @@ setTimeout(supprimerLes4AnciensPNJ,500);
 setTimeout(supprimerLes4AnciensPNJ,2000);
 
 const pnjRemplaces=new WeakSet();
+
+/* Vérifie si un objet est un descendant de hero, hand (arme) ou du dragon */
+function estDansHeroArmeOuDragon(obj){
+  let cur=obj;
+  while(cur){
+    if(cur===hero)return true;
+    if(typeof hand!=='undefined'&&hand&&cur===hand)return true;
+    if(dragonObjActif&&cur===dragonObjActif)return true;
+    if(cur.name==='UE_CinematicRig')return true;
+    cur=cur.parent;
+  }
+  return false;
+}
 
 function collecterObjetsEnnemis(){
   const setEnnemis=new Set();
@@ -515,7 +528,7 @@ function collecterObjetsEnnemis(){
   return setEnnemis;
 }
 
-const REGEX_ENNEMIS=/slime|goblin|gobelin|loup|wolf|squelette|skeleton|orc|troll|golem|demon|démon|boss|ombre|shadow|spectre|fantome|fantôme|araignee|araignée|spider|wyvern|hydre|hydra|gardien|guardian|monstre|monster|ennemi|enemy|bandit|pirate|chevalier|dark|dragon|magma|lave|lava|feu|fire|glace|ice|roche|rock|bete|bête|beast|serpent|chauve|bat|sanglier|boar|ours|bear|mob/i;
+const REGEX_ENNEMIS=/slime|goblin|gobelin|loup|wolf|squelette|skeleton|orc|troll|golem|demon|démon|boss|ombre|shadow|spectre|fantome|fantôme|araignee|araignée|spider|wyvern|hydre|hydra|gardien|guardian|monstre|monster|ennemi|enemy|bandit|pirate|chevalier|dark|dragon|magma|lave|lava|feu|fire|glace|ice|roche|rock|bete|bête|beast|serpent|chauve|bat|sanglier|boar|ours|bear|mob|epee|épée|sword|lance|spear|arc|bow|baton|bâton|staff|hache|axe|arme|weapon/i;
 
 function estEnnemiOuMonstre(obj,setEnnemis){
   if(!obj)return true;
@@ -536,14 +549,17 @@ function estEnnemiOuMonstre(obj,setEnnemis){
 }
 
 function estVillageoisOuQuete(obj,setEnnemis){
-  if(!obj||!obj.isGroup||obj===hero||pnjRemplaces.has(obj))return false;
-  if(dragonObjActif&&obj===dragonObjActif)return false;
-  if(obj.name==='UE_CinematicRig')return false;
+  if(!obj||!obj.isGroup||pnjRemplaces.has(obj))return false;
+  /* Rejet absolu de tout ce qui se trouve dans hero, dans hand (arme) ou dans dragon */
+  if(estDansHeroArmeOuDragon(obj))return false;
+  /* Un villageois est un groupe de premier niveau dans la scène (parent === scene) */
+  if(obj.parent!==scene)return false;
+
   const nom=(obj.name||'').trim().toLowerCase();
   if(NOMS_4_ANCIENS.has(nom))return false;
   if(estEnnemiOuMonstre(obj,setEnnemis))return false;
 
-  /* 1. Listes explicites si présentes */
+  /* 1. Listes officielles de PNJ / Villageois / Quêtes du jeu */
   try{
     const verifierListe=lst=>Array.isArray(lst)&&lst.some(item=>{
       const c=item&&(item.group||item.mesh||item.obj||item);
@@ -557,8 +573,9 @@ function estVillageoisOuQuete(obj,setEnnemis){
 
   if(obj.userData&&(obj.userData.isVillager||obj.userData.isNPC||obj.userData.dialogue||obj.userData.quest))return true;
 
-  /* 2. Détection géométrique des PNJ humanoïdes (les villageois et PNJ de quêtes dans world.js
-        sont des THREE.Group de 4 à 24 meshes de taille ~1.5 à 3.0 unités, avec ou sans étiquette) */
+  /* 2. Détection géométrique stricte : posé au sol (y entre -1 et +2), taille humanoïde (hauteur 1.6 à 2.8) */
+  if(obj.position.y<-1.5||obj.position.y>2.5)return false;
+
   let meshCount=0,sphereCount=0,boxCount=0;
   obj.traverse(m=>{
     if(m.isMesh){
@@ -568,20 +585,18 @@ function estVillageoisOuQuete(obj,setEnnemis){
       if(gt.includes('Box')||gt.includes('Cylinder'))boxCount++;
     }
   });
-  if(meshCount<4||meshCount>28)return false;
-  /* Un humanoïde procédural dans Aetheria a au moins une tête (Sphere) et un corps/membres (Box/Cylinder) */
-  if(sphereCount>=1&&boxCount>=2){
+  if(meshCount>=6&&meshCount<=24&&sphereCount>=1&&boxCount>=3){
     const b=new THREE.Box3().setFromObject(obj);
     const h=b.max.y-b.min.y;
     const w=Math.max(b.max.x-b.min.x,b.max.z-b.min.z);
-    if(h>=1.3&&h<=3.6&&w<=2.4)return true;
+    if(h>=1.6&&h<=2.8&&w>=0.35&&w<=1.6)return true;
   }
   return false;
 }
 
 let indexTeinte=0;
 function remplacerVillageoisParMeshy(g,setEnnemis){
-  if(!g||pnjRemplaces.has(g)||g===hero||estEnnemiOuMonstre(g,setEnnemis))return;
+  if(!g||pnjRemplaces.has(g)||estDansHeroArmeOuDragon(g)||estEnnemiOuMonstre(g,setEnnemis))return;
   pnjRemplaces.add(g);
   const teinte=TEINTES_VILLAGEOISES[indexTeinte%TEINTES_VILLAGEOISES.length];
   indexTeinte++;
@@ -607,15 +622,16 @@ function remplacerVillageoisParMeshy(g,setEnnemis){
 function scannerTousVillageoisEtQuetes(){
   supprimerLes4AnciensPNJ();
   const setEnnemis=collecterObjetsEnnemis();
-  scene.traverse(obj=>{
+  /* Parcourt uniquement les enfants directs de scene (jamais les sous-groupes de hero ou hand) */
+  for(const obj of scene.children){
     if(estVillageoisOuQuete(obj,setEnnemis)){
       remplacerVillageoisParMeshy(obj,setEnnemis);
     }
-  });
+  }
 }
 setTimeout(scannerTousVillageoisEtQuetes,500);
 setTimeout(scannerTousVillageoisEtQuetes,2000);
-setInterval(scannerTousVillageoisEtQuetes,4000);
+setInterval(scannerTousVillageoisEtQuetes,4500);
 
 setTimeout(()=>{activerRenduUnreal();sublimerMateriauxUE(scene);},600);
 
