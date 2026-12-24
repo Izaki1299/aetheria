@@ -1,16 +1,138 @@
 /* Modèles 3D importés : models/perso.glb (héroïne), models/dragon.glb (monture dragon), meiko.glb, selene.glb, aoi.glb, riku.glb.
-   Sans fichier, le personnage d'origine reste en place. */
+   Inclut également le pipeline de rendu graphique style Unreal Engine (ACES Filmic, HDRI PBR, ombres douces, éclairage cinématographique). */
 (()=>{const TAILLE=2.45,TOURNE=0; /* mettre Math.PI si le modèle avance à reculons */
 if(!THREE.GLTFLoader)return;const loader=new THREE.GLTFLoader(),mixers=[];
 
-/* Supprime les pistes d'animation qui font pencher ou dériver la racine */
+/* ============================================================================
+   1. PIPELINE GRAPHIQUE STYLE UNREAL ENGINE (ACES Filmic + PBR HDRI + Ombres)
+   ============================================================================ */
+let envTexUE=null;
+function activerRenduUnreal(){
+  if(typeof renderer==='undefined'||!renderer||typeof scene==='undefined'||!scene)return;
+
+  /* Tone Mapping ACES Filmic (identique à la courbe colorimétrique d'Unreal Engine) */
+  if(THREE.ACESFilmicToneMapping!==undefined){
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.18;
+  }
+  if(THREE.sRGBEncoding!==undefined&&renderer.outputEncoding!==undefined){
+    renderer.outputEncoding=THREE.sRGBEncoding;
+  }else if(THREE.SRGBColorSpace!==undefined&&renderer.outputColorSpace!==undefined){
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+  }
+
+  /* Ombres douces haute définition (PCFSoftShadowMap) */
+  renderer.shadowMap.enabled=true;
+  if(THREE.PCFSoftShadowMap!==undefined){
+    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  }
+
+  /* Génération d'une carte d'environnement HDRI procédurale (ciel atmosphérique + rebond sol)
+     pour des reflets PBR réalistes sur les métaux, les écailles du dragon, la peau et les vêtements */
+  if(THREE.PMREMGenerator&&!envTexUE){
+    try{
+      const pmrem=new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      const envScene=new THREE.Scene();
+
+      /* Dôme de ciel réaliste (zénith bleu profond, horizon doré chaud, sol terre sombre) */
+      const skyGeo=new THREE.SphereGeometry(40,32,16);
+      const pos=skyGeo.attributes.position;
+      const cols=[];
+      const cZenith=new THREE.Color(0x28568f);
+      const cHorizon=new THREE.Color(0xf6d3a5);
+      const cGround=new THREE.Color(0x1e261d);
+      const tmp=new THREE.Color();
+      for(let i=0;i<pos.count;i++){
+        const y=pos.getY(i)/40;
+        if(y>=0){
+          tmp.copy(cHorizon).lerp(cZenith,Math.pow(y,0.65));
+        }else{
+          tmp.copy(cHorizon).lerp(cGround,Math.min(1,Math.pow(-y,0.45)*1.6));
+        }
+        cols.push(tmp.r,tmp.g,tmp.b);
+      }
+      skyGeo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+      const skyMat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide});
+      envScene.add(new THREE.Mesh(skyGeo,skyMat));
+
+      /* Disque solaire HDR pour les reflets spéculaires nets */
+      const sunDisc=new THREE.Mesh(
+        new THREE.SphereGeometry(2.5,16,16),
+        new THREE.MeshBasicMaterial({color:new THREE.Color(4.5,3.8,2.6)})
+      );
+      sunDisc.position.set(18,22,14);
+      envScene.add(sunDisc);
+
+      envTexUE=pmrem.fromScene(envScene,0.035).texture;
+      scene.environment=envTexUE;
+      pmrem.dispose();
+    }catch(e){}
+  }
+
+  /* Éclairage trois points cinématographique (Key Light chaude + Rim Light froide + Hemisphere) */
+  if(!scene.getObjectByName('UE_CinematicRig')){
+    const rig=new THREE.Group();
+    rig.name='UE_CinematicRig';
+
+    const hemi=new THREE.HemisphereLight(0xaecbff,0x2d3325,0.55);
+    rig.add(hemi);
+
+    const rimLight=new THREE.DirectionalLight(0x88b8ff,0.85);
+    rimLight.position.set(-18,14,-16);
+    rig.add(rimLight);
+
+    scene.add(rig);
+
+    /* Améliore la résolution et la douceur de la lumière directionnelle principale du jeu */
+    scene.traverse(l=>{
+      if(l.isDirectionalLight&&l!==rimLight){
+        l.intensity=Math.max(l.intensity,1.55);
+        if(l.shadow){
+          l.shadow.mapSize.width=2048;
+          l.shadow.mapSize.height=2048;
+          l.shadow.bias=-0.0004;
+          l.shadow.normalBias=0.02;
+        }
+      }
+    });
+  }
+
+  /* Brouillard atmosphérique exponentiel subtil pour la profondeur de champ */
+  if(!scene.fog){
+    scene.fog=new THREE.FogExp2(0x1b2836,0.0042);
+  }
+}
+
+/* Enrichit les matériaux d'un modèle 3D avec le rendu PBR Unreal Engine */
+function sublimerMateriauxUE(racine){
+  racine.traverse(n=>{
+    if(!n.isMesh||!n.material)return;
+    const mats=Array.isArray(n.material)?n.material:[n.material];
+    mats.forEach(m=>{
+      if(envTexUE&&!m.envMap){
+        m.envMap=envTexUE;
+        m.envMapIntensity=1.25;
+      }
+      if(m.isMeshStandardMaterial||m.isMeshPhysicalMaterial){
+        if(m.roughness===undefined||m.roughness>0.85)m.roughness=0.52;
+        m.needsUpdate=true;
+      }
+    });
+  });
+}
+
+activerRenduUnreal();
+
+/* ============================================================================
+   2. ANIMATION DU PERSONNAGE PRINCIPAL (PIEDS, MARCHE, POSITION ASSISE DRAGON)
+   ============================================================================ */
 function nettoyerClip(clip){
   if(!clip)return null;
   const tracks=clip.tracks.filter(t=>!/hip|pelvis|root|armature|deerelf/i.test(t.name));
   return new THREE.AnimationClip(clip.name+'_clean',clip.duration,tracks);
 }
 
-/* Détection précise des os du squelette (jambes, pieds, bras, coudes) */
 function trouverOs(racine){
   const os={};
   racine.traverse(n=>{
@@ -22,9 +144,12 @@ function trouverOs(racine){
     }else if(/calf|shin|lowerleg|mollet/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.genouG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.genouD=n;
-    }else if(/foot|ankle|pied|cheville/.test(nm)&&!/toe/.test(nm)){
+    }else if(/foot|ankle|pied|cheville/.test(nm)&&!/toe|ball|orteil/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.piedG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.piedD=n;
+    }else if(/toe|ball|orteil/.test(nm)){
+      if(/l|left|gauche|_l|\.l/.test(nm))os.orteilG=n;
+      else if(/r|right|droit|_r|\.r/.test(nm))os.orteilD=n;
     }else if(/upperarm|shoulder|arm/.test(nm)&&!/fore|lower|hand|twist/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.brasG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.brasD=n;
@@ -36,7 +161,6 @@ function trouverOs(racine){
   return os;
 }
 
-/* Calcule l'axe local exact qui plie un membre vers l'AVANT (+Z du personnage) */
 function axePliAvant(bone,racine){
   if(!bone)return new THREE.Vector3(1,0,0);
   const qRacine=racine.getWorldQuaternion(new THREE.Quaternion());
@@ -49,64 +173,76 @@ function axePliAvant(bone,racine){
   else if(ay>=ax&&ay>=az)axe=new THREE.Vector3(0,Math.sign(droiteLocal.y)||1,0);
   else axe=new THREE.Vector3(0,0,Math.sign(droiteLocal.z)||1);
 
-  /* Vérification géométrique du signe : une rotation positive (+0.3 rad) doit déplacer l'enfant de l'os vers +Z (l'avant) */
   const enfant=bone.children.find(c=>c.isBone);
   if(enfant){
     const avantMonde=new THREE.Vector3(0,0,1).applyQuaternion(qRacine);
+    const hautMonde=new THREE.Vector3(0,1,0).applyQuaternion(qRacine);
     const dirOs=new THREE.Vector3().subVectors(
       enfant.getWorldPosition(new THREE.Vector3()),
       bone.getWorldPosition(new THREE.Vector3())
     ).normalize();
     const dirApres=dirOs.clone().applyAxisAngle(droiteMonde,0.3);
-    if(dirApres.dot(avantMonde)<dirOs.dot(avantMonde)){
-      axe.negate();
+    if(Math.abs(dirOs.dot(avantMonde))>0.6){
+      if(dirApres.dot(hautMonde)<dirOs.dot(hautMonde))axe.negate();
+    }else{
+      if(dirApres.dot(avantMonde)<dirOs.dot(avantMonde))axe.negate();
     }
   }
   return axe;
 }
 
-/* Animation de marche complète (jambes, genoux, pieds et balancement des bras) */
 function creerClipMarche(racine,os){
-  const T=0.76,times=[0,0.19,0.38,0.57,0.76],tracks=[];
+  const T=0.80;
+  const times=[0.00, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80];
+  const tracks=[];
+
   function pisteRot(bone,angles){
     if(!bone)return;
     const base=bone.quaternion.clone(),axe=axePliAvant(bone,racine),vals=[];
-    for(const a of angles){const q=base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axe,a));vals.push(q.x,q.y,q.z,q.w);}
+    for(const a of angles){
+      const q=base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axe,a));
+      vals.push(q.x,q.y,q.z,q.w);
+    }
     tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',times,vals));
   }
-  /* Angles positifs = vers l'avant, angles négatifs = vers l'arrière */
-  pisteRot(os.cuisseG,[ 0.50,  0.00, -0.45,  0.00,  0.50]);
-  pisteRot(os.cuisseD,[-0.45,  0.00,  0.50,  0.00, -0.45]);
-  pisteRot(os.genouG, [-0.08, -0.05, -0.15, -0.65, -0.08]);
-  pisteRot(os.genouD, [-0.15, -0.65, -0.08, -0.05, -0.15]);
-  pisteRot(os.piedG,  [ 0.20,  0.00, -0.25,  0.15,  0.20]);
-  pisteRot(os.piedD,  [-0.25,  0.15,  0.20,  0.00, -0.25]);
-  pisteRot(os.brasG,  [-0.30,  0.00,  0.30,  0.00, -0.30]);
-  pisteRot(os.coudeG, [ 0.20,  0.14,  0.08,  0.14,  0.20]);
-  pisteRot(os.brasD,  [ 0.30,  0.00, -0.30,  0.00,  0.30]);
-  pisteRot(os.coudeD, [ 0.20,  0.14,  0.08,  0.14,  0.20]);
-  return tracks.length?new THREE.AnimationClip('Walk_Full',T,tracks):null;
+
+  pisteRot(os.cuisseG,[ 0.52,  0.30,  0.00, -0.28, -0.46, -0.25,  0.10,  0.38,  0.52]);
+  pisteRot(os.cuisseD,[-0.46, -0.25,  0.10,  0.38,  0.52,  0.30,  0.00, -0.28, -0.46]);
+  pisteRot(os.genouG, [-0.08, -0.18, -0.10, -0.05, -0.15, -0.55, -0.78, -0.42, -0.08]);
+  pisteRot(os.genouD, [-0.15, -0.55, -0.78, -0.42, -0.08, -0.18, -0.10, -0.05, -0.15]);
+  pisteRot(os.piedG,  [ 0.32,  0.02,  0.00, -0.12, -0.38, -0.25,  0.12,  0.26,  0.32]);
+  pisteRot(os.piedD,  [-0.38, -0.25,  0.12,  0.26,  0.32,  0.02,  0.00, -0.12, -0.38]);
+  pisteRot(os.orteilG,[ 0.00,  0.00,  0.00,  0.15,  0.42,  0.20,  0.00,  0.00,  0.00]);
+  pisteRot(os.orteilD,[ 0.42,  0.20,  0.00,  0.00,  0.00,  0.00,  0.00,  0.15,  0.42]);
+  pisteRot(os.brasG,  [-0.28, -0.15,  0.00,  0.15,  0.28,  0.15,  0.00, -0.15, -0.28]);
+  pisteRot(os.coudeG, [ 0.18,  0.14,  0.10,  0.08,  0.10,  0.14,  0.18,  0.20,  0.18]);
+  pisteRot(os.brasD,  [ 0.12,  0.12,  0.12,  0.12,  0.12,  0.12,  0.12,  0.12,  0.12]);
+  pisteRot(os.coudeD, [ 0.28,  0.28,  0.28,  0.28,  0.28,  0.28,  0.28,  0.28,  0.28]);
+
+  return tracks.length?new THREE.AnimationClip('Walk_Feet_Full',T,tracks):null;
 }
 
-/* Animation assise propre (cuisses à 90° en avant, genoux pliés à 90° vers le bas) */
 function creerClipAssis(racine,os){
   const times=[0,0.5],tracks=[];
-  function pisteFixe(bone,angle){
+  function pisteFixe(bone,angleAvant,angleEcart){
     if(!bone)return;
     const base=bone.quaternion.clone(),axe=axePliAvant(bone,racine);
-    const q=base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axe,angle));
+    const q=base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axe,angleAvant));
+    if(angleEcart){
+      q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),angleEcart));
+    }
     tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',times,[q.x,q.y,q.z,q.w,q.x,q.y,q.z,q.w]));
   }
-  pisteFixe(os.cuisseG, 1.35);
-  pisteFixe(os.cuisseD, 1.35);
-  pisteFixe(os.genouG,-1.40);
-  pisteFixe(os.genouD,-1.40);
-  pisteFixe(os.piedG,  0.10);
-  pisteFixe(os.piedD,  0.10);
-  pisteFixe(os.brasG,  0.40);
-  pisteFixe(os.coudeG, 0.45);
-  pisteFixe(os.brasD,  0.40);
-  pisteFixe(os.coudeD, 0.45);
+  pisteFixe(os.cuisseG, 1.35, -0.22);
+  pisteFixe(os.cuisseD, 1.35,  0.22);
+  pisteFixe(os.genouG,-1.40,  0.00);
+  pisteFixe(os.genouD,-1.40,  0.00);
+  pisteFixe(os.piedG, -0.15,  0.00);
+  pisteFixe(os.piedD, -0.15,  0.00);
+  pisteFixe(os.brasG,  0.40,  0.00);
+  pisteFixe(os.coudeG, 0.45,  0.00);
+  pisteFixe(os.brasD,  0.40,  0.00);
+  pisteFixe(os.coudeD, 0.45,  0.00);
   return tracks.length?new THREE.AnimationClip('Sit_Dragon',0.5,tracks):null;
 }
 
@@ -122,7 +258,6 @@ function poser(fichier,parent,pret,tailleCustom){loader.load('models/'+fichier+'
  parent.add(w);
  w.add(o);
 
- /* Réinitialiser les transformations racines et calculer la boîte englobante sur la pose de base exacte */
  o.position.set(0,0,0);
  o.rotation.set(0,0,0);
  o.scale.set(1,1,1);
@@ -132,8 +267,8 @@ function poser(fichier,parent,pret,tailleCustom){loader.load('models/'+fichier+'
  o.traverse(n=>{
    if(n.isMesh&&n.visible){
      n.castShadow=true;
+     n.receiveShadow=true;
      n.frustumCulled=false;
-     /* Recalculer la Box3 précise de la géométrie pour éviter tout décalage sous le sol */
      if(n.geometry){
        n.geometry.computeBoundingBox();
        const gb=n.geometry.boundingBox.clone().applyMatrix4(n.matrixWorld);
@@ -146,9 +281,10 @@ function poser(fichier,parent,pret,tailleCustom){loader.load('models/'+fichier+'
  const dim=fichier==='dragon'?Math.max(b.max.z-b.min.z,b.max.y-b.min.y):(b.max.y-b.min.y);
  const h=dim||1,k=(tailleCustom||TAILLE)/h,c=b.getCenter(new THREE.Vector3());
  o.scale.setScalar(k);
- /* Aligner exactement le dessous des chaussures (b.min.y) sur y = 0 (le sol) */
  o.position.set(-c.x*k, -b.min.y*k + (fichier==='perso'?0.03:0), -c.z*k);
  o.updateMatrixWorld(true);
+
+ sublimerMateriauxUE(o);
 
  const os=trouverOs(o);
  const mix=new THREE.AnimationMixer(o);
@@ -167,7 +303,7 @@ function poser(fichier,parent,pret,tailleCustom){loader.load('models/'+fichier+'
  mixers.push(mix);
  pret(w,o,mix,repos,marche,assis,os)},undefined,()=>{})}
 
-/* Héroïne : chaussures posées au sol, épée propre dans la main, marche et position assise */
+/* Héroïne */
 poser('perso',hero,(w,o,mix,repos,marche,assis,os)=>{
  const corps=[],arme=n=>{for(;n;n=n.parent)if(n===hand)return true;return false},interne=new Set();
  w.traverse(n=>interne.add(n));
@@ -175,23 +311,23 @@ poser('perso',hero,(w,o,mix,repos,marche,assis,os)=>{
  const montrer=oui=>{w.visible=oui;corps.forEach(n=>n.visible=!oui)};
  montrer(true);window.glbSwap=montrer;
 
- /* Caler proprement l'épée (hand) au niveau de la main droite du personnage sans décalage */
  if(typeof hand!=='undefined'&&hand){
    hand.visible=true;
    if(hand.parent){
      hand.parent.visible=true;
-     /* Recaler légèrement le bras invisible d'origine pour que l'épée soit dans la main droite de la femme */
-     hand.parent.position.set(0.38, 1.48, 0.08);
+     hand.parent.position.set(0.32, 1.42, 0.05);
    }
-   hand.position.set(0, -0.42, 0.06);
+   hand.position.set(0, -0.38, 0.02);
+   sublimerMateriauxUE(hand);
  }
 
- let courant=repos;
+ let courant=repos,phasePas=0,dernierT=performance.now();
  const av=hero.position.clone();
  const baseY=w.position.y;
 
  (function suivre(){
    requestAnimationFrame(suivre);
+   const now=performance.now(),dt=Math.min(.05,(now-dernierT)/1000||0);dernierT=now;
    const surDragon=(typeof flying!=='undefined'&&flying);
    const surCheval=(typeof riding==='function'&&riding());
    const dist=Math.hypot(hero.position.x-av.x,hero.position.z-av.z);
@@ -203,7 +339,13 @@ poser('perso',hero,(w,o,mix,repos,marche,assis,os)=>{
      voulu=assis||repos;
      w.position.y=surDragon?baseY-0.55:baseY-0.35;
    }else{
-     w.position.y=baseY;
+     if(bouge){
+       phasePas+=dt*15.7;
+       w.position.y=baseY+Math.abs(Math.sin(phasePas))*0.045;
+     }else{
+       phasePas=0;
+       w.position.y=baseY;
+     }
      voulu=bouge?marche:repos;
    }
 
@@ -212,21 +354,49 @@ poser('perso',hero,(w,o,mix,repos,marche,assis,os)=>{
      if(voulu){voulu.reset().fadeIn(.15).play();}
      courant=voulu;
    }
+
+   if(typeof hand!=='undefined'&&hand&&hand.parent){
+     const rotX=hand.parent.rotation.x;
+     if(Math.abs(rotX)<0.45){
+       hand.parent.rotation.x=0;
+       hand.parent.rotation.z=0;
+     }
+   }
  })();
 });
 
-/* Dragon 3D GLB : remplace le dragon géométrique du jeu */
-let dragonPret=false;
+/* Dragon 3D GLB */
+let dragonRemplace=false;
+function trouverGroupeDragon(){
+  if(typeof dragon!=='undefined'&&dragon&&dragon.isObject3D)return dragon;
+  const parNom=scene.getObjectByName('Dragon')||scene.getObjectByName('dragon');
+  if(parNom)return parNom;
+  for(const obj of scene.children){
+    if(obj===hero||!obj.isGroup||obj.children.length<10)continue;
+    let bleuCount=0;
+    obj.traverse(m=>{
+      if(m.isMesh&&m.material&&m.material.color){
+        const c=m.material.color;
+        if(c.b>0.55&&c.r<0.25)bleuCount++;
+      }
+    });
+    if(bleuCount>=4)return obj;
+  }
+  return null;
+}
+
 (function chercherDragon(){
-  const dObj=(typeof dragon!=='undefined'&&dragon)||scene.getObjectByName('Dragon')||scene.getObjectByName('dragon');
+  const dObj=trouverGroupeDragon();
   if(!dObj){requestAnimationFrame(chercherDragon);return;}
-  if(dragonPret)return;
-  dragonPret=true;
+  if(dragonRemplace)return;
+  dragonRemplace=true;
   poser('dragon',dObj,(w,o,mix,repos,vol)=>{
-    const interne=new Set();w.traverse(n=>interne.add(n));
+    const interne=new Set(),heroSet=new Set();
+    w.traverse(n=>interne.add(n));
+    hero.traverse(n=>heroSet.add(n));
     function cacherAncienDragon(){
       dObj.traverse(n=>{
-        if((n.isMesh||n.isSprite)&&!interne.has(n)&&n!==hero&&(!hero.getObjectById||!hero.getObjectById(n.id))){
+        if((n.isMesh||n.isSprite)&&!interne.has(n)&&!heroSet.has(n)){
           n.visible=false;
         }
       });
@@ -249,6 +419,9 @@ for(const[f,nom]of[['meiko','Meiko'],['selene','Sélène'],['aoi','Aoi'],['riku'
  const g=scene.getObjectByName(nom);
  if(g)poser(f,g,w=>g.children.forEach(n=>{if(n!==w&&!n.isSprite)n.visible=false}))
 }
+
+/* Applique également le rendu PBR et les ombres aux décors de la scène */
+setTimeout(()=>{activerRenduUnreal();sublimerMateriauxUE(scene);},600);
 
 let t=performance.now();
 (function anime(now){
