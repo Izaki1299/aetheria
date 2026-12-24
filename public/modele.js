@@ -80,7 +80,7 @@ function sublimerMateriauxUE(racine){
 activerRenduUnreal();
 
 /* ============================================================================
-   2. ANIMATION DU PERSONNAGE PRINCIPAL (PIEDS, MARCHE, POSITION ASSISE DRAGON)
+   2. DÉTECTION ET ANIMATION DU SQUELETTE (PIEDS, MARCHE, POSITION ASSISE)
    ============================================================================ */
 function nettoyerClip(clip){
   if(!clip)return null;
@@ -90,13 +90,15 @@ function nettoyerClip(clip){
 
 function trouverOs(racine){
   const os={};
-  racine.traverse(n=>{
-    if(!n.isBone)return;
+  const allBones=[];
+  racine.traverse(n=>{if(n.isBone)allBones.push(n);});
+
+  allBones.forEach(n=>{
     const nm=n.name.toLowerCase();
-    if(/thigh|upleg|cuisse|upperleg/.test(nm)){
+    if(/thigh|upleg|cuisse|upperleg|leg_u|hip_l|hip_r/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.cuisseG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.cuisseD=n;
-    }else if(/calf|shin|lowerleg|mollet/.test(nm)){
+    }else if(/calf|shin|lowerleg|mollet|knee|genou|leg_l|leg_r/.test(nm)&&!/upper|up|thigh/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.genouG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.genouD=n;
     }else if(/foot|ankle|pied|cheville/.test(nm)&&!/toe|ball|orteil/.test(nm)){
@@ -105,14 +107,50 @@ function trouverOs(racine){
     }else if(/toe|ball|orteil/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.orteilG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.orteilD=n;
-    }else if(/upperarm|shoulder|arm/.test(nm)&&!/fore|lower|hand|twist/.test(nm)){
+    }else if(/upperarm|shoulder|arm|bras/.test(nm)&&!/fore|lower|hand|twist/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.brasG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.brasD=n;
-    }else if(/forearm|lowerarm|elbow/.test(nm)){
+    }else if(/forearm|lowerarm|elbow|coude/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.coudeG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.coudeD=n;
     }
   });
+
+  /* Fallback géométrique si les os du GLB ont des noms génériques (Bone_001, Joint_12, etc.) */
+  if(!os.cuisseG||!os.cuisseD){
+    racine.updateMatrixWorld(true);
+    const box=new THREE.Box3().setFromObject(racine);
+    const h=box.max.y-box.min.y||1;
+    const midY=box.min.y+h*0.48;
+    const kneeY=box.min.y+h*0.26;
+    const footY=box.min.y+h*0.09;
+    const chestY=box.min.y+h*0.74;
+    const pos=new THREE.Vector3();
+
+    for(const b of allBones){
+      if(!b.children.some(c=>c.isBone))continue;
+      b.getWorldPosition(pos);
+      const localPos=racine.worldToLocal(pos.clone());
+      const x=localPos.x*racine.scale.x;
+      const y=pos.y;
+      if(Math.abs(x)>0.04){
+        const isLeft=x>0;
+        if(Math.abs(y-midY)<h*0.11){
+          if(isLeft&&!os.cuisseG)os.cuisseG=b;
+          if(!isLeft&&!os.cuisseD)os.cuisseD=b;
+        }else if(Math.abs(y-kneeY)<h*0.09){
+          if(isLeft&&!os.genouG)os.genouG=b;
+          if(!isLeft&&!os.genouD)os.genouD=b;
+        }else if(Math.abs(y-footY)<h*0.07){
+          if(isLeft&&!os.piedG)os.piedG=b;
+          if(!isLeft&&!os.piedD)os.piedD=b;
+        }else if(Math.abs(y-chestY)<h*0.09&&Math.abs(x)>0.09){
+          if(isLeft&&!os.brasG)os.brasG=b;
+          if(!isLeft&&!os.brasD)os.brasD=b;
+        }
+      }
+    }
+  }
   return os;
 }
 
@@ -169,7 +207,6 @@ function creerClipMarche(racine,os){
   return tracks.length?new THREE.AnimationClip('Walk_Feet_Full',T,tracks):null;
 }
 
-/* Calcul et application directe de la posture assise (en plus de l'AnimationClip pour 100% de fiabilité) */
 function preparerPostureAssise(racine,os){
   const poses=[];
   function reg(bone,angleAvant,angleEcart){
@@ -179,15 +216,15 @@ function preparerPostureAssise(racine,os){
     if(angleEcart)q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),angleEcart));
     poses.push({bone,q});
   }
-  reg(os.cuisseG, 1.38, -0.28);
-  reg(os.cuisseD, 1.38,  0.28);
-  reg(os.genouG,-1.45,  0.00);
-  reg(os.genouD,-1.45,  0.00);
+  reg(os.cuisseG, 1.42, -0.32);
+  reg(os.cuisseD, 1.42,  0.32);
+  reg(os.genouG,-1.48,  0.00);
+  reg(os.genouD,-1.48,  0.00);
   reg(os.piedG, -0.15,  0.00);
   reg(os.piedD, -0.15,  0.00);
-  reg(os.brasG,  0.42,  0.00);
+  reg(os.brasG,  0.45,  0.00);
   reg(os.coudeG, 0.45,  0.00);
-  reg(os.brasD,  0.42,  0.00);
+  reg(os.brasD,  0.45,  0.00);
   reg(os.coudeD, 0.45,  0.00);
   return poses;
 }
@@ -248,6 +285,9 @@ function poser(fichier,parent,pret,tailleCustom){loader.load('models/'+fichier+'
  mixers.push(mix);
  pret(w,o,mix,repos,marche,posesAssis,os)},undefined,()=>{})}
 
+let dragonObjActif=null;
+let modeAssisForce=false;
+
 /* Héroïne */
 poser('perso',hero,(w,o,mix,repos,marche,posesAssis,os)=>{
  const corps=[],arme=n=>{for(;n;n=n.parent)if(n===hand)return true;return false},interne=new Set();
@@ -266,23 +306,54 @@ poser('perso',hero,(w,o,mix,repos,marche,posesAssis,os)=>{
    sublimerMateriauxUE(hand);
  }
 
+ /* Détection par touche F ou clic sur le bouton Dragon en plus des variables du jeu */
+ window.addEventListener('keydown',e=>{
+   if(e.code==='KeyF')setTimeout(()=>{if(dragonObjActif&&dragonObjActif.visible)modeAssisForce=true;},120);
+ });
+ document.addEventListener('click',e=>{
+   const txt=(e.target&&e.target.textContent||'').toLowerCase();
+   if(txt.includes('dragon')||txt.includes('descendre')){
+     setTimeout(()=>{
+       modeAssisForce=!!(dragonObjActif&&dragonObjActif.visible);
+     },120);
+   }
+ });
+
  let courant=repos,phasePas=0,dernierT=performance.now();
  const av=hero.position.clone();
  const baseY=w.position.y;
+
+ /* On stocke la fonction d'application de posture assise pour l'exécuter APRÈS mix.update(dt) */
+ window._appliquerPostureAssise=function(){
+   let surDragon=modeAssisForce;
+   try{
+     if(typeof flying!=='undefined'&&flying)surDragon=true;
+     if(dragonObjActif&&dragonObjActif.visible)surDragon=true;
+     else if(dragonObjActif&&!dragonObjActif.visible){
+       surDragon=false;
+       modeAssisForce=false;
+     }
+   }catch(e){}
+   const surCheval=(typeof riding==='function'&&riding());
+   if(surDragon||surCheval){
+     w.position.y=surDragon?baseY-0.58:baseY-0.40;
+     for(let i=0;i<posesAssis.length;i++){
+       posesAssis[i].bone.quaternion.copy(posesAssis[i].q);
+     }
+   }
+ };
 
  (function suivre(){
    requestAnimationFrame(suivre);
    const now=performance.now(),dt=Math.min(.05,(now-dernierT)/1000||0);dernierT=now;
 
-   /* Détection complète de la monture (dragon ou licorne/renne) */
-   let surDragon=false;
+   let surDragon=modeAssisForce;
    try{
      if(typeof flying!=='undefined'&&flying)surDragon=true;
      if(dragonObjActif&&dragonObjActif.visible)surDragon=true;
-     /* Vérifie aussi la proximité immédiate avec le dragon visible dans la scène */
-     if(!surDragon&&dragonObjActif&&dragonObjActif.visible){
-       const d=hero.position.distanceTo(dragonObjActif.position);
-       if(d<4.0)surDragon=true;
+     else if(dragonObjActif&&!dragonObjActif.visible){
+       surDragon=false;
+       modeAssisForce=false;
      }
    }catch(e){}
 
@@ -292,14 +363,9 @@ poser('perso',hero,(w,o,mix,repos,marche,posesAssis,os)=>{
    av.copy(hero.position);
 
    if(surDragon||surCheval){
-     /* Met en pause la marche et force la posture assise sur tous les os */
      if(marche&&marche.isRunning())marche.stop();
      if(repos&&!repos.isRunning())repos.play();
      courant=repos;
-     w.position.y=surDragon?baseY-0.55:baseY-0.38;
-     for(let i=0;i<posesAssis.length;i++){
-       posesAssis[i].bone.quaternion.copy(posesAssis[i].q);
-     }
    }else{
      if(bouge){
        phasePas+=dt*15.7;
@@ -330,7 +396,6 @@ poser('perso',hero,(w,o,mix,repos,marche,posesAssis,os)=>{
    3. REMPLACEMENT GARANTI DU DRAGON BLEU PAR LE DRAGON FÉE CÉLESTE (models/dragon.glb)
    ============================================================================ */
 let dragonRemplace=false;
-let dragonObjActif=null;
 
 function trouverGroupeDragon(){
   try{if(typeof dragon!=='undefined'&&dragon&&dragon.isObject3D)return dragon;}catch(e){}
@@ -395,5 +460,6 @@ let t=performance.now();
  const dt=Math.min(.05,(now-t)/1000||0);
  t=now;
  mixers.forEach(m=>m.update(dt));
+ if(typeof window._appliquerPostureAssise==='function')window._appliquerPostureAssise();
 })(t);
 })();

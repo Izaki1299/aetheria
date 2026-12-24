@@ -1,6 +1,17 @@
-/* Synchronisation multijoueur sécurisée + Interface Modérateur Extrême (Chef) */
+/* Synchronisation multijoueur sécurisée + Interface Modérateur Extrême (Chef) avec sauvegarde de session */
 (()=>{
 const CLEAN_KEYS=new Set(['__proto__','constructor','prototype']);
+const STORAGE_KEY='aetheria_chef_pass_v1';
+
+function getSavedChefPass(){
+  try{return localStorage.getItem(STORAGE_KEY)||'';}catch(e){return '';}
+}
+function setSavedChefPass(pass){
+  try{
+    if(pass)localStorage.setItem(STORAGE_KEY,pass);
+    else localStorage.removeItem(STORAGE_KEY);
+  }catch(e){}
+}
 
 function cleanPeerData(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
@@ -22,7 +33,7 @@ function cleanPeerData(raw){
    1. INTERFACE MODÉRATEUR EXTRÊME (CHEF)
    ============================================================================ */
 let wsRef=null,isChef=false,panelOpen=false,playersList=[],roomLocked=false,bannedTotal=0;
-let isFrozenByChef=false;
+let isFrozenByChef=false,pendingPassAttempt='',lastPendingCmd=null;
 
 function showGiantBanner(msg,color='#ffd166'){
   if(!document.body)return;
@@ -71,7 +82,9 @@ function showBlockedScreen(title,reason){
 
 function sendAdminCmd(cmd,extra){
   if(!wsRef||wsRef.readyState!==1)return;
-  const payload=Object.assign({t:'admin_cmd',cmd:cmd},extra||{});
+  const savedPass=getSavedChefPass();
+  lastPendingCmd={cmd,extra};
+  const payload=Object.assign({t:'admin_cmd',cmd:cmd,pass:savedPass},extra||{});
   wsRef.send(JSON.stringify(payload));
 }
 
@@ -119,7 +132,7 @@ function buildChefUI(){
 
     if(!isChef){
       const info=document.createElement('p');
-      info.textContent='Entrez le mot de passe Chef pour débloquer les pouvoirs d’administration :';
+      info.textContent='Entrez le mot de passe Chef pour débloquer les pouvoirs d’administration (sauvegardé automatiquement) :';
       info.style.fontSize='12.5px';
       info.style.color='#cbd5e1';
       info.style.marginBottom='10px';
@@ -127,6 +140,7 @@ function buildChefUI(){
       const input=document.createElement('input');
       input.type='password';
       input.placeholder='Mot de passe Chef...';
+      input.value=getSavedChefPass();
       Object.assign(input.style,{
         width:'100%',boxSizing:'border-box',padding:'9px 12px',borderRadius:'8px',
         border:'1px solid #475569',background:'#0f172a',color:'#fff',marginBottom:'10px',fontSize:'13px'
@@ -140,10 +154,14 @@ function buildChefUI(){
         fontWeight:'800',cursor:'pointer',fontSize:'13px'
       });
       const doAuth=()=>{
+        const cleanPass=input.value.trim();
+        if(!cleanPass)return;
+        pendingPassAttempt=cleanPass;
         if(wsRef&&wsRef.readyState===1){
-          wsRef.send(JSON.stringify({t:'admin_auth',pass:input.value}));
+          wsRef.send(JSON.stringify({t:'admin_auth',pass:cleanPass}));
         }else{
-          showGiantBanner('⚠️ Connexion multijoueur en cours...','#f97316');
+          setSavedChefPass(cleanPass);
+          showGiantBanner('⏳ Reconnexion au serveur...','#f97316');
         }
       };
       loginBtn.onclick=doAuth;
@@ -238,6 +256,21 @@ function buildChefUI(){
       }
       panel.appendChild(card);
     });
+
+    const logoutBtn=document.createElement('button');
+    logoutBtn.textContent='🚪 Verrouiller / Oublier le mot de passe Chef';
+    Object.assign(logoutBtn.style,{
+      width:'100%',marginTop:'8px',padding:'7px',borderRadius:'8px',
+      border:'1px solid #475569',background:'transparent',color:'#94a3b8',
+      fontSize:'11px',cursor:'pointer'
+    });
+    logoutBtn.onclick=()=>{
+      setSavedChefPass('');
+      isChef=false;
+      pendingPassAttempt='';
+      renderPanel();
+    };
+    panel.appendChild(logoutBtn);
   }
 
   window._refreshChefPanel=renderPanel;
@@ -260,7 +293,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else buildChefUI();
 
 /* ============================================================================
-   2. CONNEXION MULTIJOUEUR SÉCURISÉE (COMPATIBLE RENDER HTTPS/WSS + LOCAL)
+   2. CONNEXION MULTIJOUEUR SÉCURISÉE + RÉ-AUTHENTIFICATION AUTO RENDER
    ============================================================================ */
 if(location.protocol==='file:')return;
 const rawSalon=new URLSearchParams(location.search).get('salon')||'monde';
@@ -320,7 +353,11 @@ function connecter(){
   wsRef=ws;
   ws.onopen=()=>{
     deco=1000;
-    /* Envoi immédiat de notre position dès la connexion pour apparaître chez les autres */
+    const saved=getSavedChefPass();
+    if(saved){
+      pendingPassAttempt=saved;
+      envoyer({t:'admin_auth',pass:saved,silent:true});
+    }
     if(typeof hero!=='undefined'&&hero){
       envoyer({t:'state',d:{
         x:+hero.position.x.toFixed(2),
@@ -340,13 +377,30 @@ function connecter(){
     else if(m.t==='leave')retirerPair(m.id);
     else if(m.t==='admin_ok'){
       isChef=true;
+      if(pendingPassAttempt)setSavedChefPass(pendingPassAttempt);
       roomLocked=!!m.locked;
       bannedTotal=m.bannedCount||0;
       playersList=Array.isArray(m.players)?m.players:[];
-      showGiantBanner('👑 Mode Modérateur Extrême activé !','#fde047');
+      if(!m.silent)showGiantBanner('👑 Mode Modérateur Extrême activé !','#fde047');
       if(window._refreshChefPanel)window._refreshChefPanel();
+      if(lastPendingCmd){
+        const c=lastPendingCmd;
+        lastPendingCmd=null;
+        sendAdminCmd(c.cmd,c.extra);
+      }
+    }else if(m.t==='admin_reauth'){
+      const saved=getSavedChefPass();
+      if(saved){
+        envoyer({t:'admin_auth',pass:saved,silent:true});
+      }else{
+        isChef=false;
+        if(window._refreshChefPanel)window._refreshChefPanel();
+      }
     }else if(m.t==='admin_err'){
-      showGiantBanner('⛔ '+(m.msg||'Accès refusé'),'#ff4d6d');
+      isChef=false;
+      setSavedChefPass('');
+      showGiantBanner('⛔ '+(m.msg||'Mot de passe Chef incorrect'),'#ff4d6d');
+      if(window._refreshChefPanel)window._refreshChefPanel();
     }else if(m.t==='admin_players'){
       roomLocked=!!m.locked;
       bannedTotal=m.bannedCount||0;
