@@ -147,7 +147,7 @@ function H(x,z){let h=baseH(x,z);
     if(q.id==='neige')t=12+(fbm(x*.012,z*.012)-.4)*26+smooth(165,235,d)*(1-smooth(270,330,d))*70*fbm(x*.02,z*.02);
     else if(q.id==='lac')t=-13+smooth(110,200,d)*17+(noise(x*.03,z*.03)-.5)*3+Math.max(0,1-Math.hypot(x-q.x-35,z-q.z+20)/42)*22;
     else if(q.id==='foret')t=4+(fbm(x*.014,z*.014)-.5)*16;
-    else{const c=Math.max(0,1-d/140);t=5+(fbm(x*.02,z*.02)-.5)*9+Math.pow(c,1.6)*85-smooth(0,1,(26-d)/10)*16}
+    else{t=5+(fbm(x*.02,z*.02)-.5)*9*smooth(20,60,d)+Math.pow(Math.max(0,1-Math.max(d,28)/150),1.5)*105-(d<28?(1-d*d/784)*22:0)}
     h+=(t-h)*w}
   const wa=1-smooth(75,130,Math.hypot(x,z+640));if(wa)h+=(5-h)*wa;
   const wv=1-smooth(46,72,Math.hypot(x,z-60));if(wv)h+=(1-h)*wv;
@@ -284,32 +284,10 @@ tiles.forEach((t,i)=>kinds.forEach(([g,m,cut],k)=>{const list=bins[i][k];if(!lis
   if(LOD[k]){const far=new THREE.InstancedMesh(LOD[k].clone(),m,list.length);far.geometry.boundingSphere=geo.boundingSphere;far.instanceMatrix=im.instanceMatrix;far.instanceColor=im.instanceColor;far.receiveShadow=true;far.visible=false;scene.add(far);im.userData.near=1;far.userData.far=1;t.objs.push(far)}}));
 
 /* lave du volcan */
-const lavaM=new THREE.ShaderMaterial({fog:true,uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{t:{value:0}}]),
-vertexShader:`varying vec2 w,u;
-#include <fog_pars_vertex>
-void main(){u=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xz;vec4 mvPosition=viewMatrix*p;gl_Position=projectionMatrix*mvPosition;
-#include <fog_vertex>
-}`,
-fragmentShader:`uniform float t;varying vec2 w,u;
-#include <fog_pars_fragment>
-float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+7.1;a*=.5;}return v;}
-void main(){vec2 p=w*.22;vec2 q=vec2(fbm(p+t*.05),fbm(p+5.2-t*.04));
-float f=fbm(p+2.2*q+vec2(t*.03,0.));
-float crack=pow(1.-abs(f*2.-1.),7.);
-float hot=smoothstep(.52,.8,fbm(p*.5+q-t*.06));
-float rim=smoothstep(.34,.5,length(u-.5));
-vec3 c=mix(vec3(.035,.012,.008),vec3(.16,.04,.02),n(p*9.));
-c=mix(c,vec3(1.,.22,.01),max(crack,hot)*(1.-rim*.8));
-c+=vec3(1.,.75,.2)*(pow(crack,3.)+hot*hot*.6)*(1.-rim)*(.85+.15*sin(t*2.+f*20.));
-gl_FragColor=vec4(c,1.);
-#include <fog_fragment>
-}`}),lavaPools=[];
-{const q=ZONES[3];mesh(new THREE.CircleGeometry(23,48).rotateX(-Math.PI/2),lavaM,q.x,H(q.x,q.z)+4,q.z).castShadow=false;
- for(let i=0;i<22;i++){const a=rnd()*6.28,r=75+rnd()*120,x=q.x+Math.cos(a)*r,z=q.z+Math.sin(a)*r;if(nearArrival(x,z))continue;const rad=4+rnd()*7;
-  mesh(new THREE.CircleGeometry(rad,28).rotateX(-Math.PI/2),lavaM,x,H(x,z)+.35,z).castShadow=false;lavaPools.push([x,z,rad])}}
-
+const lavaC=document.createElement('canvas');lavaC.width=lavaC.height=256;
+{const c=lavaC.getContext('2d');c.fillStyle='#e0480c';c.fillRect(0,0,256,256);for(let i=0;i<260;i++){c.fillStyle=['#ffd040','#ff8a10','#7a1c08','#2a0c08'][i%4];c.beginPath();c.ellipse(hash(i,41)*256,hash(i,42)*256,4+hash(i,43)*20,3+hash(i,44)*9,hash(i,45)*6,0,7);c.fill()}}
+const lavaT=new THREE.CanvasTexture(lavaC);lavaT.wrapS=lavaT.wrapT=THREE.RepeatWrapping;
+const lavaM=new THREE.MeshBasicMaterial({map:lavaT}),lavaPools=[];
 /* herbe animée autour de l'héroïne, régénérée par petites tranches */
 const GRID=130,STEP=.65,TOTAL=GRID*GRID;
 const blade=new THREE.BufferGeometry();
@@ -656,16 +634,6 @@ let beat=0,nextBeat=0,nextCall=0;
 const semi=(r,n)=>r*Math.pow(2,n/12);
 function audioTick(wet,wind){
   if(!AC||AC.state!=='running')return;const now=AC.currentTime,th=THEMES[look.sky]||THEMES[1],len=60/th.bpm;
-  if(typeof story!=='undefined'&&story.boss&&story.boss.met&&!story.boss.dead){
-    if(nextBeat<now)nextBeat=now;
-    while(nextBeat<now+.25){const at=nextBeat-now,i=beat%32,r=[55,55,43.65,49][Math.floor(beat/32)%4],o={at,bus:musicBus};
-      if(i%4===0||i===14||i===30)tone(150,.28,{...o,to:38,vol:.5});
-      if(i%8===4)tone(230,.14,{...o,type:'square',to:90,vol:.16});
-      tone(r*2*[1,1,2,1,1.189,1,1.498,1.335][i%8],.11,{...o,type:'sawtooth',vol:.12});
-      if(i%16===0)for(const m of[4,4.757,5.993,8])tone(r*m,1.5,{...o,type:'sawtooth',vol:.055,attack:.09});
-      if(i%2)tone(7000,.03,{...o,type:'square',vol:.018});
-      nextBeat+=.1;beat++}
-    return}
   if(nextBeat<now)nextBeat=now+.05;
   while(nextBeat<now+.25){const at=nextBeat-now,c=th.ch[Math.floor(beat/8)%4];
     if(!look.music){
@@ -774,23 +742,21 @@ function start(on){$('panel').hidden=true;body.rotation.x=0;swim=false;if(!on&&f
 $('play').onclick=()=>{$('play').blur();start(true)};$('back').onclick=()=>start(false);
 function hurt(s,d){if(s.dead||window.cine)return;d*=1+.2*lv('force');s.hp-=d;sfx('hit');s.skin.scale.setScalar(1.18);spark(s.m.position,0xffe08a,14,9);
   if(s.hp<=0){s.dead=s.big?90:25;s.m.visible=false;spark(s.m.position,0xb48cff,s.big?90:30,14,1);sfx('pop');const pts=s.big?5:1,coins=s.big?80:15;reward(pts,coins);say(`${s.name} vaincu : +${pts} point${pts>1?'s':''}, +${coins} éclats`);if(s.onDeath)s.onDeath()}}
-let room=null,myPeer=null,swings=0,target=null,dmgOut=0,netAt=0;
 function attack(){
   if(!playing||cool>0||window.cine)return;
   if(look.pvp){let best=null,bd=WEAPONS[look.weapon].color?28:3.5;for(const[id,r]of remotes){const d=r.obj.position.distanceTo(hero.position);if(r.v&&d<bd){bd=d;best=id}}
     swings++;target=best;dmgOut=WEAPONS[look.weapon].dmg*4;netSend()}
   if(!playing||cool>0)return;const w=WEAPONS[look.weapon];cool=w.cd;swing=.3;sfx(w.color?'magic':'swing',look.weapon);
-  let foe=null,best=w.color?28:w.reach;
-  for(const s of slimes){if(s.dead)continue;const d=Math.hypot(s.x-hero.position.x,s.z-hero.position.z);if(d-(w.color?0:s.r)<best){best=d-(w.color?0:s.r);foe=s}}
-  if(foe)hero.rotation.y=Math.atan2(foe.x-hero.position.x,foe.z-hero.position.z);
+  let target=null,best=w.color?28:w.reach;
+  for(const s of slimes){if(s.dead)continue;const d=Math.hypot(s.x-hero.position.x,s.z-hero.position.z);if(d-(w.color?0:s.r)<best){best=d-(w.color?0:s.r);target=s}}
+  if(target)hero.rotation.y=Math.atan2(target.x-hero.position.x,target.z-hero.position.z);
   if(w.color){const m=mesh(ball(.22),mat(w.color,{emissive:w.color}),hero.position.x,hero.position.y+1.5,hero.position.z);
-    const dir=foe?foe.m.position.clone().add(new THREE.Vector3(0,foe.big?2.5:0,0)).sub(m.position).normalize():new THREE.Vector3(Math.sin(hero.rotation.y),0,Math.cos(hero.rotation.y));
+    const dir=target?target.m.position.clone().add(new THREE.Vector3(0,target.big?2.5:0,0)).sub(m.position).normalize():new THREE.Vector3(Math.sin(hero.rotation.y),0,Math.cos(hero.rotation.y));
     shots.push({m,dir,life:1.3,dmg:w.dmg})}
-  else if(foe)hurt(foe,w.dmg);
+  else if(target)hurt(target,w.dmg);
   if(!w.color){const a=mesh(new THREE.RingGeometry(1.3,2.6,32,1,-Math.PI*.45,Math.PI*.9),new THREE.MeshBasicMaterial({color:look.weapon===1?0xff7a30:look.weapon===5?0xb080ff:0xbfe4ff,transparent:true,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}),hero.position.x,hero.position.y+1.3,hero.position.z);
     a.rotation.set(-Math.PI/2,0,hero.rotation.y-Math.PI/2-1);a.castShadow=a.receiveShadow=false;slashes.push({m:a,life:.25})}
 }
-
 const jump=()=>{if(window.cine||!playing||flying||swim||!$('panel').hidden)return;if(!air){vy=8;air=1;jumps=1;sfx('jump')}else if(lv('saut')&&jumps<2){vy=9;jumps=2;spark(hero.position,0x9fe8ff,20,6,.6,0);sfx('jump')}};
 addEventListener('keydown',e=>{if(!playing)return;if(e.code==='Escape'){panel(false);return}if(e.code==='KeyB'||e.code==='KeyK'){panel($('panel').hidden,e.code==='KeyB'?'shop':'skill');return}if(!$('panel').hidden)return;if(e.code==='KeyR')nova();if(e.code==='KeyE')soin();keys[e.code]=1;
   if(e.code==='Space'){e.preventDefault();jump()}if(e.code==='KeyJ')attack();if(e.code==='KeyF')toggleDragon();if(e.code==='KeyM')toggleMap();
@@ -800,18 +766,11 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 $('mute').onclick=()=>{const on=look.music&&look.fx;look.music=look.fx=on?0:1;initAudio();apply();$('mute').blur()};
 $('atk').onpointerdown=attack;$('jump').addEventListener('pointerdown',jump);
 let drag=null;
-let holding=false;
-R.domElement.addEventListener('pointerdown',e=>{R.domElement.setPointerCapture(e.pointerId);
-  if(e.pointerType==='mouse'){if(e.button===0){holding=true;attack()}}else drag={id:e.pointerId,x:e.clientX,y:e.clientY,m:0}});
-const turn=(dx,dy)=>{yaw-=dx*.007;pitch=Math.max(.05,Math.min(1.1,pitch+dy*.005))};
-R.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){if(e.buttons&2)turn(e.movementX,e.movementY);if(!(e.buttons&1))holding=false;return}
-  if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.m+=Math.abs(dx)+Math.abs(dy);turn(dx,dy)});
-R.domElement.addEventListener('pointerup',e=>{if(e.pointerType==='mouse'){if(e.button===0)holding=false}else{if(drag&&drag.m<12)attack();drag=null}});
-R.domElement.addEventListener('pointercancel',()=>{drag=null;holding=false});
-const release=()=>{for(const k in keys)keys[k]=0;holding=false;drag=null};
-addEventListener('contextmenu',e=>{e.preventDefault();for(const k in keys)keys[k]=0});
-addEventListener('blur',release);document.addEventListener('visibilitychange',release);
-addEventListener('keyup',e=>{if(e.key==='Meta')release()});
+R.domElement.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,m:0};R.domElement.setPointerCapture(e.pointerId)});
+R.domElement.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  drag.m+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.007;pitch=Math.max(.05,Math.min(1.1,pitch+dy*.005))});
+R.domElement.addEventListener('pointerup',e=>{if(drag&&drag.m<6&&e.pointerType==='mouse')attack();drag=null});
+R.domElement.addEventListener('pointercancel',()=>drag=null);
 const stick=$('stick');
 function move(e){const r=stick.getBoundingClientRect();let x=(e.clientX-r.left-56)/44,y=(e.clientY-r.top-56)/44;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}
   joy.x=x;joy.y=y;$('knob').style.transform=`translate(${x*34}px,${y*34}px)`}
@@ -828,8 +787,7 @@ let last=performance.now(),time=0,ouchAt=0;
 function loop(now){
   requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;U.time.value=time;
   const p=hero.position;
-  lavaM.uniforms.t.value=time;
-  for(const[x,z,r]of lavaPools)if(Math.random()<.12&&Math.hypot(x-hero.position.x,z-hero.position.z)<60){const a=Math.random()*6.28,d=Math.random()*r*.8;spark(new THREE.Vector3(x+Math.cos(a)*d,H(x,z)+.6,z+Math.sin(a)*d),Math.random()<.7?0xff6a10:0xffd060,3,2.5,1.4,-3)}mirror.material.uniforms.time.value=time*.5;
+  lavaT.offset.set(time*.012,time*.02);mirror.material.uniforms.time.value=time*.5;
   {const near=Math.hypot(p.x-500,p.z+460)<520&&!look.quality;mirror.visible=near;water.visible=!near;const night=SKIES[look.sky].night;mirror.material.uniforms.sunColor.value.copy(U.sunC.value).multiplyScalar(1-night*.6)}
   netTick(dt);
   if(playing){
@@ -844,10 +802,8 @@ function loop(now){
     else if(H(p.x,p.z)<SEA-1.5&&p.y<=SEA-.3){if(!swim){swim=true;air=vy=0;spark(p.clone().setY(SEA),0xbfe8ff,40,8,.7);sfx('step',true);say('Tu nages')}
       p.y+=(SEA-(walk?.75:1.75)-p.y)*Math.min(1,dt*6);if(walk){const k=Math.floor(walk/4);if(k!==say.stroke){say.stroke=k;sfx('step',true);spark(p.clone().setY(SEA+.1),0xdff4ff,8,4,.45)}}}
     else{if(swim){swim=false;p.y=Math.max(p.y,H(p.x,p.z))}vy-=22*dt;p.y+=vy*dt;const g=H(p.x,p.z);if(p.y<=g||!air){p.y=g;vy=0;air=0}}
-    if(flying&&bossNear())toggleDragon();
     if(flying)swim=false;
     body.rotation.x+=((swim&&walk?1.25:0)-body.rotation.x)*Math.min(1,dt*6);
-    if(holding||keys.KeyJ)attack();
     cool-=dt;swing=Math.max(0,swing-dt);
     const sw=Math.sin(walk)*.7;legL.rotation.x=sw;legR.rotation.x=-sw;armL.rotation.x=-sw*.7;
     armR.rotation.x=swing?-2.4*Math.sin(swing/.3*Math.PI):sw*.4-.25;
@@ -943,9 +899,8 @@ $('help').onclick=()=>{toggleMap();$('help').blur()};$('mini').onclick=()=>toggl
 
 /* dragon */
 let flying=false;
-const bossNear=()=>slimes.some(o=>o.big&&!o.dead&&Math.hypot(o.x-hero.position.x,o.z-hero.position.z)<(o.titan?90:55));
 function toggleDragon(){if(!playing)return;const p=hero.position;
-  if(!flying&&bossNear()){say('Le dragon refuse de s’approcher : affronte ce boss à pied !');return}
+  if(false){return}
   flying=!flying;dragon.visible=flying;air=flying?0:1;vy=0;if(flying)p.y=Math.max(p.y,H(p.x,p.z),SEA)+5;
   $('jump').textContent=flying?'Monter':'Saut';$('down').hidden=!flying;$('dragonBtn').textContent=flying?'Atterrir':'Dragon';spark(p,0x80e0ff,45,12,1,0);sfx('portal');if(flying)say('Espace pour monter, C pour descendre')}
 $('dragonBtn').onclick=()=>{toggleDragon();$('dragonBtn').blur()};
@@ -953,6 +908,7 @@ const hold=(id,k)=>{const b=$(id);b.addEventListener('pointerdown',()=>keys[k]=1
 hold('jump','up');hold('down','dn');
 
 /* multijoueur : chacun publie sa position, les autres la dessinent */
+let room=null,myPeer=null,swings=0,target=null,dmgOut=0,netAt=0;
 const remotes=new Map();
 function avatar(look_){const g=hero.clone(true),mine=new Map(),sk=SKINS[look_[4]]||SKINS[0];const dr=OUTFITS[look_[0]]||OUTFITS[0],ha=HAIRS[look_[1]]||HAIRS[0];
   g.traverse(o=>{if(o.isMesh&&[dress,capeM,hairM,backM,trim].includes(o.material)){let m=mine.get(o.material);if(!m){m=o.material.clone();m.userData=o.material.userData;paint(m,o.material===trim?sk.trim:(o.material===hairM||o.material===backM?ha:dr)[1]);mine.set(o.material,m)}o.material=m}
@@ -980,5 +936,12 @@ hero.position.y=H(0,0);size();requestAnimationFrame(loop);
 </script>
 <script src="story.js"></script>
 <script src="world.js"></script>
+<script src="talk.js"></script>
+<script src="models.js"></script>
+<script src="plus.js"></script>
+<script src="anime.js"></script>
+<script src="plus2.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="modeles.js"></script>
 
 </body></html>
