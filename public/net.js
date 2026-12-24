@@ -1,4 +1,4 @@
-/* Synchronisation multijoueur + Interface Modérateur Extrême (Chef) */
+/* Synchronisation multijoueur sécurisée + Interface Modérateur Extrême (Chef) */
 (()=>{
 const CLEAN_KEYS=new Set(['__proto__','constructor','prototype']);
 
@@ -143,7 +143,7 @@ function buildChefUI(){
         if(wsRef&&wsRef.readyState===1){
           wsRef.send(JSON.stringify({t:'admin_auth',pass:input.value}));
         }else{
-          showGiantBanner('⚠️ Serveur multijoueur non connecté (lancez node server.js)','#f97316');
+          showGiantBanner('⚠️ Connexion multijoueur en cours...','#f97316');
         }
       };
       loginBtn.onclick=doAuth;
@@ -260,7 +260,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else buildChefUI();
 
 /* ============================================================================
-   2. CONNEXION MULTIJOUEUR SÉCURISÉE
+   2. CONNEXION MULTIJOUEUR SÉCURISÉE (COMPATIBLE RENDER HTTPS/WSS + LOCAL)
    ============================================================================ */
 if(location.protocol==='file:')return;
 const rawSalon=new URLSearchParams(location.search).get('salon')||'monde';
@@ -282,9 +282,16 @@ function majPair(id,d){
   let p=pairs.get(id);
   if(!p){
     if(typeof creerPerso!=='function'||typeof scene==='undefined')return;
-    const g=creerPerso({peau:clean.peau,cheveux:clean.cheveux,yeux:clean.yeux,tenue:clean.tenue});
+    const look={
+      peau:clean.peau||0,
+      cheveux:clean.cheveux||0,
+      yeux:clean.yeux||0,
+      tenue:clean.tenue||0
+    };
+    const g=creerPerso(look);
     scene.add(g);
-    p={g,cible:new THREE.Vector3(),ry:0,t:0};
+    p={g,cible:new THREE.Vector3(clean.x||0,clean.y||0,clean.z||0),ry:clean.ry||0,t:0};
+    g.position.copy(p.cible);
     pairs.set(id,p);
   }
   if(typeof clean.x==='number'&&typeof clean.y==='number'&&typeof clean.z==='number'){
@@ -303,10 +310,26 @@ function retirerPair(id){
 }
 
 function connecter(){
-  try{ws=new WebSocket(proto+'//'+location.host+'/?salon='+encodeURIComponent(salon));}
-  catch(e){return;}
+  try{
+    const wsUrl=proto+'//'+location.host+'/?salon='+encodeURIComponent(salon);
+    ws=new WebSocket(wsUrl);
+  }catch(e){
+    setTimeout(connecter,2000);
+    return;
+  }
   wsRef=ws;
-  ws.onopen=()=>{deco=1000;};
+  ws.onopen=()=>{
+    deco=1000;
+    /* Envoi immédiat de notre position dès la connexion pour apparaître chez les autres */
+    if(typeof hero!=='undefined'&&hero){
+      envoyer({t:'state',d:{
+        x:+hero.position.x.toFixed(2),
+        y:+hero.position.y.toFixed(2),
+        z:+hero.position.z.toFixed(2),
+        ry:+hero.rotation.y.toFixed(2)
+      }});
+    }
+  };
   ws.onmessage=e=>{
     if(typeof e.data!=='string'||e.data.length>16384)return;
     let m;
@@ -375,10 +398,10 @@ let posGelee=null;
   }
 
   for(const p of pairs.values()){
-    p.g.position.lerp(p.cible,.22);
+    p.g.position.lerp(p.cible,.25);
     p.g.rotation.y=p.ry;
   }
-  if(now-dernier>55&&typeof hero!=='undefined'&&hero){
+  if(now-dernier>60&&typeof hero!=='undefined'&&hero){
     dernier=now;
     const etat={
       x:+hero.position.x.toFixed(2),
@@ -386,12 +409,17 @@ let posGelee=null;
       z:+hero.position.z.toFixed(2),
       ry:+hero.rotation.y.toFixed(2)
     };
-    if(typeof playerName==='string'&&playerName)etat.name=playerName;
-    if(typeof apparence!=='undefined'&&apparence&&typeof apparence==='object'){
-      for(const k of['peau','cheveux','yeux','tenue']){
-        if(apparence[k]!==undefined)etat[k]=apparence[k];
+    try{
+      if(typeof playerName==='string'&&playerName)etat.name=playerName;
+      if(typeof nomJoueur==='string'&&nomJoueur)etat.name=nomJoueur;
+    }catch(e){}
+    try{
+      if(typeof apparence!=='undefined'&&apparence&&typeof apparence==='object'){
+        for(const k of['peau','cheveux','yeux','tenue']){
+          if(apparence[k]!==undefined)etat[k]=apparence[k];
+        }
       }
-    }
+    }catch(e){}
     envoyer({t:'state',d:etat});
   }
 })();

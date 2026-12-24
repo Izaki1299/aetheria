@@ -169,26 +169,27 @@ function creerClipMarche(racine,os){
   return tracks.length?new THREE.AnimationClip('Walk_Feet_Full',T,tracks):null;
 }
 
-function creerClipAssis(racine,os){
-  const times=[0,0.5],tracks=[];
-  function pisteFixe(bone,angleAvant,angleEcart){
+/* Calcul et application directe de la posture assise (en plus de l'AnimationClip pour 100% de fiabilité) */
+function preparerPostureAssise(racine,os){
+  const poses=[];
+  function reg(bone,angleAvant,angleEcart){
     if(!bone)return;
     const base=bone.quaternion.clone(),axe=axePliAvant(bone,racine);
     const q=base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axe,angleAvant));
     if(angleEcart)q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),angleEcart));
-    tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',times,[q.x,q.y,q.z,q.w,q.x,q.y,q.z,q.w]));
+    poses.push({bone,q});
   }
-  pisteFixe(os.cuisseG, 1.35, -0.26);
-  pisteFixe(os.cuisseD, 1.35,  0.26);
-  pisteFixe(os.genouG,-1.40,  0.00);
-  pisteFixe(os.genouD,-1.40,  0.00);
-  pisteFixe(os.piedG, -0.15,  0.00);
-  pisteFixe(os.piedD, -0.15,  0.00);
-  pisteFixe(os.brasG,  0.40,  0.00);
-  pisteFixe(os.coudeG, 0.45,  0.00);
-  pisteFixe(os.brasD,  0.40,  0.00);
-  pisteFixe(os.coudeD, 0.45,  0.00);
-  return tracks.length?new THREE.AnimationClip('Sit_Dragon',0.5,tracks):null;
+  reg(os.cuisseG, 1.38, -0.28);
+  reg(os.cuisseD, 1.38,  0.28);
+  reg(os.genouG,-1.45,  0.00);
+  reg(os.genouD,-1.45,  0.00);
+  reg(os.piedG, -0.15,  0.00);
+  reg(os.piedD, -0.15,  0.00);
+  reg(os.brasG,  0.42,  0.00);
+  reg(os.coudeG, 0.45,  0.00);
+  reg(os.brasD,  0.42,  0.00);
+  reg(os.coudeD, 0.45,  0.00);
+  return poses;
 }
 
 function poser(fichier,parent,pret,tailleCustom){loader.load('models/'+fichier+'.glb',gltf=>{let o=gltf.scene;
@@ -241,15 +242,14 @@ function poser(fichier,parent,pret,tailleCustom){loader.load('models/'+fichier+'
  const walkClip=rawWalk?(fichier==='perso'?nettoyerClip(rawWalk):rawWalk):(fichier==='perso'?creerClipMarche(o,os):null);
  const marche=walkClip?mix.clipAction(walkClip):repos;
 
- const sitClip=fichier==='perso'?creerClipAssis(o,os):null;
- const assis=sitClip?mix.clipAction(sitClip):repos;
+ const posesAssis=fichier==='perso'?preparerPostureAssise(o,os):[];
 
  if(repos)repos.play();
  mixers.push(mix);
- pret(w,o,mix,repos,marche,assis,os)},undefined,()=>{})}
+ pret(w,o,mix,repos,marche,posesAssis,os)},undefined,()=>{})}
 
 /* Héroïne */
-poser('perso',hero,(w,o,mix,repos,marche,assis,os)=>{
+poser('perso',hero,(w,o,mix,repos,marche,posesAssis,os)=>{
  const corps=[],arme=n=>{for(;n;n=n.parent)if(n===hand)return true;return false},interne=new Set();
  w.traverse(n=>interne.add(n));
  hero.traverse(n=>{if((n.isMesh||n.isSprite)&&!interne.has(n)&&!arme(n))corps.push(n)});
@@ -273,16 +273,33 @@ poser('perso',hero,(w,o,mix,repos,marche,assis,os)=>{
  (function suivre(){
    requestAnimationFrame(suivre);
    const now=performance.now(),dt=Math.min(.05,(now-dernierT)/1000||0);dernierT=now;
-   const surDragon=(typeof flying!=='undefined'&&flying)||(dragonObjActif&&dragonObjActif.visible);
+
+   /* Détection complète de la monture (dragon ou licorne/renne) */
+   let surDragon=false;
+   try{
+     if(typeof flying!=='undefined'&&flying)surDragon=true;
+     if(dragonObjActif&&dragonObjActif.visible)surDragon=true;
+     /* Vérifie aussi la proximité immédiate avec le dragon visible dans la scène */
+     if(!surDragon&&dragonObjActif&&dragonObjActif.visible){
+       const d=hero.position.distanceTo(dragonObjActif.position);
+       if(d<4.0)surDragon=true;
+     }
+   }catch(e){}
+
    const surCheval=(typeof riding==='function'&&riding());
    const dist=Math.hypot(hero.position.x-av.x,hero.position.z-av.z);
    const bouge=dist>.005;
    av.copy(hero.position);
 
-   let voulu=repos;
    if(surDragon||surCheval){
-     voulu=assis||repos;
-     w.position.y=surDragon?baseY-0.52:baseY-0.35;
+     /* Met en pause la marche et force la posture assise sur tous les os */
+     if(marche&&marche.isRunning())marche.stop();
+     if(repos&&!repos.isRunning())repos.play();
+     courant=repos;
+     w.position.y=surDragon?baseY-0.55:baseY-0.38;
+     for(let i=0;i<posesAssis.length;i++){
+       posesAssis[i].bone.quaternion.copy(posesAssis[i].q);
+     }
    }else{
      if(bouge){
        phasePas+=dt*15.7;
@@ -291,13 +308,12 @@ poser('perso',hero,(w,o,mix,repos,marche,assis,os)=>{
        phasePas=0;
        w.position.y=baseY;
      }
-     voulu=bouge?marche:repos;
-   }
-
-   if(voulu&&voulu!==courant){
-     if(courant)courant.fadeOut(.15);
-     if(voulu){voulu.reset().fadeIn(.15).play();}
-     courant=voulu;
+     const voulu=bouge?marche:repos;
+     if(voulu&&voulu!==courant){
+       if(courant)courant.fadeOut(.15);
+       if(voulu){voulu.reset().fadeIn(.15).play();}
+       courant=voulu;
+     }
    }
 
    if(typeof hand!=='undefined'&&hand&&hand.parent){
@@ -313,8 +329,6 @@ poser('perso',hero,(w,o,mix,repos,marche,assis,os)=>{
 /* ============================================================================
    3. REMPLACEMENT GARANTI DU DRAGON BLEU PAR LE DRAGON FÉE CÉLESTE (models/dragon.glb)
    ============================================================================ */
-/* 'dragon' est une variable lexicale 'let dragon' dans world.js (inaccessible sur window),
-   mais 'wings' est accessible globalement et chaque aile a pour parent exact 'dragon' ! */
 let dragonRemplace=false;
 let dragonObjActif=null;
 
@@ -349,7 +363,6 @@ function trouverGroupeDragon(){
   dragonRemplace=true;
   dragonObjActif=dObj;
 
-  /* Capture et masquage immédiat de tous les segments de l'ancien dragon bleu */
   const anciensMeshes=[];
   dObj.traverse(n=>{if(n.isMesh||n.isSprite)anciensMeshes.push(n);});
   anciensMeshes.forEach(n=>{n.visible=false;});
