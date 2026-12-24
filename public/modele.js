@@ -474,11 +474,9 @@ function trouverGroupeDragon(){
 
 /* ============================================================================
    4. SUPPRESSION DES 4 ANCIENS PNJ (Meiko, Sélène, Aoi, Riku)
-      ET REMPLACEMENT STRICT DES VILLAGEOIS & DONNEURS DE QUÊTES UNIQUEMENT
-      (JAMAIS LES ARMES, NI HERO, NI LES ENNEMIS, NI LES DÉCORS)
+      ET REMPLACEMENT CIBLÉ DES VRAIS VILLAGEOIS (folk) ET GARDIENNES DE QUÊTE (CAST)
+      PAR VOTRE MODÈLE MESHY AI (models/meiko.glb)
    ============================================================================ */
-const NOMS_4_ANCIENS=new Set(['meiko','sélène','selene','aoi','riku']);
-
 function supprimerLes4AnciensPNJ(){
   for(const nom of ['Meiko','Sélène','Selene','Aoi','Riku']){
     const g=scene.getObjectByName(nom);
@@ -494,109 +492,10 @@ setTimeout(supprimerLes4AnciensPNJ,500);
 setTimeout(supprimerLes4AnciensPNJ,2000);
 
 const pnjRemplaces=new WeakSet();
-
-/* Vérifie si un objet est un descendant de hero, hand (arme) ou du dragon */
-function estDansHeroArmeOuDragon(obj){
-  let cur=obj;
-  while(cur){
-    if(cur===hero)return true;
-    if(typeof hand!=='undefined'&&hand&&cur===hand)return true;
-    if(dragonObjActif&&cur===dragonObjActif)return true;
-    if(cur.name==='UE_CinematicRig')return true;
-    cur=cur.parent;
-  }
-  return false;
-}
-
-function collecterObjetsEnnemis(){
-  const setEnnemis=new Set();
-  const ajouterArbre=item=>{
-    if(!item)return;
-    const candidat=item.group||item.mesh||item.obj||item.model||item;
-    if(candidat&&candidat.isObject3D){
-      candidat.traverse(c=>setEnnemis.add(c));
-    }
-  };
-  try{
-    if(typeof enemies!=='undefined'&&Array.isArray(enemies))enemies.forEach(ajouterArbre);
-    if(typeof monsters!=='undefined'&&Array.isArray(monsters))monsters.forEach(ajouterArbre);
-    if(typeof bosses!=='undefined'&&Array.isArray(bosses))bosses.forEach(ajouterArbre);
-    if(typeof mobs!=='undefined'&&Array.isArray(mobs))mobs.forEach(ajouterArbre);
-    if(typeof foes!=='undefined'&&Array.isArray(foes))foes.forEach(ajouterArbre);
-    if(typeof boss!=='undefined'&&boss)ajouterArbre(boss);
-  }catch(e){}
-  return setEnnemis;
-}
-
-const REGEX_ENNEMIS=/slime|goblin|gobelin|loup|wolf|squelette|skeleton|orc|troll|golem|demon|démon|boss|ombre|shadow|spectre|fantome|fantôme|araignee|araignée|spider|wyvern|hydre|hydra|gardien|guardian|monstre|monster|ennemi|enemy|bandit|pirate|chevalier|dark|dragon|magma|lave|lava|feu|fire|glace|ice|roche|rock|bete|bête|beast|serpent|chauve|bat|sanglier|boar|ours|bear|mob|epee|épée|sword|lance|spear|arc|bow|baton|bâton|staff|hache|axe|arme|weapon/i;
-
-function estEnnemiOuMonstre(obj,setEnnemis){
-  if(!obj)return true;
-  if(setEnnemis&&setEnnemis.has(obj))return true;
-  let cur=obj;
-  while(cur){
-    if(setEnnemis&&setEnnemis.has(cur))return true;
-    const nm=(cur.name||'').toLowerCase();
-    if(REGEX_ENNEMIS.test(nm))return true;
-    if(cur.userData&&(
-      cur.userData.isEnemy||cur.userData.isMonster||cur.userData.isBoss||
-      cur.userData.hostile||cur.userData.hp!==undefined||cur.userData.maxHp!==undefined||
-      cur.userData.dmg!==undefined||cur.userData.damage!==undefined||cur.userData.aggro!==undefined
-    ))return true;
-    cur=cur.parent;
-  }
-  return false;
-}
-
-function estVillageoisOuQuete(obj,setEnnemis){
-  if(!obj||!obj.isGroup||pnjRemplaces.has(obj))return false;
-  /* Rejet absolu de tout ce qui se trouve dans hero, dans hand (arme) ou dans dragon */
-  if(estDansHeroArmeOuDragon(obj))return false;
-  /* Un villageois est un groupe de premier niveau dans la scène (parent === scene) */
-  if(obj.parent!==scene)return false;
-
-  const nom=(obj.name||'').trim().toLowerCase();
-  if(NOMS_4_ANCIENS.has(nom))return false;
-  if(estEnnemiOuMonstre(obj,setEnnemis))return false;
-
-  /* 1. Listes officielles de PNJ / Villageois / Quêtes du jeu */
-  try{
-    const verifierListe=lst=>Array.isArray(lst)&&lst.some(item=>{
-      const c=item&&(item.group||item.mesh||item.obj||item);
-      return c===obj;
-    });
-    if(verifierListe(typeof npcs!=='undefined'?npcs:null))return true;
-    if(verifierListe(typeof villagers!=='undefined'?villagers:null))return true;
-    if(verifierListe(typeof questGivers!=='undefined'?questGivers:null))return true;
-    if(verifierListe(typeof pnj!=='undefined'?pnj:null))return true;
-  }catch(e){}
-
-  if(obj.userData&&(obj.userData.isVillager||obj.userData.isNPC||obj.userData.dialogue||obj.userData.quest))return true;
-
-  /* 2. Détection géométrique stricte : posé au sol (y entre -1 et +2), taille humanoïde (hauteur 1.6 à 2.8) */
-  if(obj.position.y<-1.5||obj.position.y>2.5)return false;
-
-  let meshCount=0,sphereCount=0,boxCount=0;
-  obj.traverse(m=>{
-    if(m.isMesh){
-      meshCount++;
-      const gt=(m.geometry&&m.geometry.type)||'';
-      if(gt.includes('Sphere'))sphereCount++;
-      if(gt.includes('Box')||gt.includes('Cylinder'))boxCount++;
-    }
-  });
-  if(meshCount>=6&&meshCount<=24&&sphereCount>=1&&boxCount>=3){
-    const b=new THREE.Box3().setFromObject(obj);
-    const h=b.max.y-b.min.y;
-    const w=Math.max(b.max.x-b.min.x,b.max.z-b.min.z);
-    if(h>=1.6&&h<=2.8&&w>=0.35&&w<=1.6)return true;
-  }
-  return false;
-}
-
 let indexTeinte=0;
-function remplacerVillageoisParMeshy(g,setEnnemis){
-  if(!g||pnjRemplaces.has(g)||estDansHeroArmeOuDragon(g)||estEnnemiOuMonstre(g,setEnnemis))return;
+
+function remplacerPNJExact(g,avecAnimationMarche){
+  if(!g||!g.isObject3D||pnjRemplaces.has(g)||g===hero)return;
   pnjRemplaces.add(g);
   const teinte=TEINTES_VILLAGEOISES[indexTeinte%TEINTES_VILLAGEOISES.length];
   indexTeinte++;
@@ -605,6 +504,7 @@ function remplacerVillageoisParMeshy(g,setEnnemis){
   g.traverse(n=>{if(n.isMesh)anciens.push(n);});
   poser('meiko',g,(w)=>{
     anciens.forEach(n=>{n.visible=false;});
+    if(!avecAnimationMarche)return;
     let av=g.position.clone(),phase=Math.random()*6.28;
     const baseY=w.position.y;
     (function suivrePNJ(){
@@ -619,19 +519,35 @@ function remplacerVillageoisParMeshy(g,setEnnemis){
   },2.45,teinte);
 }
 
-function scannerTousVillageoisEtQuetes(){
+function scannerVillageoisEtQuetes(){
   supprimerLes4AnciensPNJ();
-  const setEnnemis=collecterObjetsEnnemis();
-  /* Parcourt uniquement les enfants directs de scene (jamais les sous-groupes de hero ou hand) */
-  for(const obj of scene.children){
-    if(estVillageoisOuQuete(obj,setEnnemis)){
-      remplacerVillageoisParMeshy(obj,setEnnemis);
+  /* 1. Tous les villageois du jeu (tableau global `folk` utilisé par talk.js) */
+  try{
+    if(typeof folk!=='undefined'&&Array.isArray(folk)){
+      for(const f of folk){
+        if(f&&f.g&&!pnjRemplaces.has(f.g)){
+          remplacerPNJExact(f.g,true);
+        }
+      }
     }
-  }
+  }catch(e){}
+
+  /* 2. Toutes les gardiennes de quêtes de l'histoire (CAST : Elya, Kaëla, Ondine, Nyx, Rhéa) */
+  try{
+    if(typeof CAST!=='undefined'&&CAST){
+      for(const k in CAST){
+        if(k==='hero')continue;
+        const c=CAST[k];
+        if(c&&c.g&&!pnjRemplaces.has(c.g)){
+          remplacerPNJExact(c.g,false);
+        }
+      }
+    }
+  }catch(e){}
 }
-setTimeout(scannerTousVillageoisEtQuetes,500);
-setTimeout(scannerTousVillageoisEtQuetes,2000);
-setInterval(scannerTousVillageoisEtQuetes,4500);
+setTimeout(scannerVillageoisEtQuetes,400);
+setTimeout(scannerVillageoisEtQuetes,1500);
+setInterval(scannerVillageoisEtQuetes,3500);
 
 setTimeout(()=>{activerRenduUnreal();sublimerMateriauxUE(scene);},600);
 
