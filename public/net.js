@@ -1,4 +1,4 @@
-/* Synchronisation multijoueur sécurisée + Interface Modérateur Extrême (Chef) */
+/* Synchronisation multijoueur + Interface Modérateur Extrême (Chef) */
 (()=>{
 const CLEAN_KEYS=new Set(['__proto__','constructor','prototype']);
 
@@ -12,7 +12,7 @@ function cleanPeerData(raw){
     }else if(typeof v==='boolean'){
       out[k]=v;
     }else if(typeof v==='string'){
-      out[k]=v.replace(/[\u0000-\u001F\u007F<>\"'&]/g,'').slice(0,48);
+      out[k]=v.replace(/[\u0000-\u001F\u007F<>"'&]/g,'').slice(0,48);
     }
   }
   return out;
@@ -25,6 +25,7 @@ let wsRef=null,isChef=false,panelOpen=false,playersList=[],roomLocked=false,bann
 let isFrozenByChef=false;
 
 function showGiantBanner(msg,color='#ffd166'){
+  if(!document.body)return;
   let banner=document.getElementById('aetheria-chef-banner');
   if(!banner){
     banner=document.createElement('div');
@@ -48,6 +49,7 @@ function showGiantBanner(msg,color='#ffd166'){
 }
 
 function showBlockedScreen(title,reason){
+  if(!document.body)return;
   const overlay=document.createElement('div');
   Object.assign(overlay.style,{
     position:'fixed',inset:'0',background:'rgba(8,10,18,0.97)',
@@ -67,15 +69,15 @@ function showBlockedScreen(title,reason){
   document.body.appendChild(overlay);
 }
 
-function sendAdminCmd(cmd,extra={}){
+function sendAdminCmd(cmd,extra){
   if(!wsRef||wsRef.readyState!==1)return;
-  wsRef.send(JSON.stringify({t:'admin_cmd',cmd,...extra}));
+  const payload=Object.assign({t:'admin_cmd',cmd:cmd},extra||{});
+  wsRef.send(JSON.stringify(payload));
 }
 
 function buildChefUI(){
-  if(document.getElementById('chef-mod-btn'))return;
+  if(!document.body||document.getElementById('chef-mod-btn'))return;
 
-  /* Bouton d'accès rapide en haut à droite (ou touche F9) */
   const btn=document.createElement('button');
   btn.id='chef-mod-btn';
   btn.textContent='👑 Chef';
@@ -88,7 +90,6 @@ function buildChefUI(){
   });
   document.body.appendChild(btn);
 
-  /* Panneau principal Modérateur Extrême */
   const panel=document.createElement('div');
   panel.id='chef-mod-panel';
   Object.assign(panel.style,{
@@ -116,7 +117,6 @@ function buildChefUI(){
     header.append(title,closeBtn);
     panel.appendChild(header);
 
-    /* Écran de connexion par mot de passe si pas encore authentifié */
     if(!isChef){
       const info=document.createElement('p');
       info.textContent='Entrez le mot de passe Chef pour débloquer les pouvoirs d’administration :';
@@ -142,6 +142,8 @@ function buildChefUI(){
       const doAuth=()=>{
         if(wsRef&&wsRef.readyState===1){
           wsRef.send(JSON.stringify({t:'admin_auth',pass:input.value}));
+        }else{
+          showGiantBanner('⚠️ Serveur multijoueur non connecté (lancez node server.js)','#f97316');
         }
       };
       loginBtn.onclick=doAuth;
@@ -150,7 +152,6 @@ function buildChefUI(){
       return;
     }
 
-    /* Pouvoirs globaux du Chef */
     const globalTitle=document.createElement('div');
     globalTitle.textContent='⚡ POUVOIRS GLOBAUX DU SERVEUR';
     Object.assign(globalTitle.style,{fontSize:'11px',fontWeight:'700',color:'#94a3b8',marginBottom:'8px'});
@@ -178,7 +179,6 @@ function buildChefUI(){
     );
     panel.appendChild(grid);
 
-    /* Annonce géante à tous les joueurs */
     const annBox=document.createElement('div');
     Object.assign(annBox.style,{display:'flex',gap:'6px',marginBottom:'14px'});
     const annInput=document.createElement('input');
@@ -197,7 +197,6 @@ function buildChefUI(){
     annBox.append(annInput,annBtn);
     panel.appendChild(annBox);
 
-    /* Liste des joueurs connectés */
     const listTitle=document.createElement('div');
     listTitle.textContent=`👥 JOUEURS EN LIGNE (${playersList.length})`;
     Object.assign(listTitle.style,{fontSize:'11px',fontWeight:'700',color:'#94a3b8',marginBottom:'8px'});
@@ -305,13 +304,13 @@ function retirerPair(id){
 
 function connecter(){
   try{ws=new WebSocket(proto+'//'+location.host+'/?salon='+encodeURIComponent(salon));}
-  catch{return;}
+  catch(e){return;}
   wsRef=ws;
   ws.onopen=()=>{deco=1000;};
   ws.onmessage=e=>{
     if(typeof e.data!=='string'||e.data.length>16384)return;
     let m;
-    try{m=JSON.parse(e.data);}catch{return;}
+    try{m=JSON.parse(e.data);}catch(err){return;}
     if(!m||typeof m!=='object')return;
 
     if(m.t==='state')majPair(m.id,m.d);
@@ -368,7 +367,6 @@ let posGelee=null;
   requestAnimationFrame(boucle);
   const now=performance.now();
 
-  /* Si le joueur est figé par le Chef, verrouille sa position localement */
   if(isFrozenByChef&&typeof hero!=='undefined'&&hero){
     if(!posGelee)posGelee=hero.position.clone();
     hero.position.copy(posGelee);
