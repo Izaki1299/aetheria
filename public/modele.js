@@ -1,6 +1,8 @@
-/* Modèles 3D importés : models/perso.glb (héroïne + variantes distinctes de coiffures, tenues et accessoires
-   pour Meiko, Sélène, Aoi, Riku et tous les villageois), models/dragon.glb (Dragon Fée Céleste Bleu).
-   Inclut le pipeline graphique style Unreal Engine (ACES Filmic, HDRI PBR, ombres douces 2048x2048). */
+/* Modèles 3D importés :
+   - models/perso.glb (votre héroïne)
+   - models/dragon.glb (Dragon Fée Céleste Bleu)
+   - models/meiko.glb, models/selene.glb, models/aoi.glb, models/riku.glb (uniquement compagnes et villageoises)
+   Les monstres, boss et créatures hostiles restent strictement intacts. */
 (()=>{const TAILLE=2.45,TOURNE=0;
 if(!THREE.GLTFLoader)return;const loader=new THREE.GLTFLoader(),mixers=[];
 
@@ -65,43 +67,17 @@ function activerRenduUnreal(){
   if(!scene.fog)scene.fog=new THREE.FogExp2(0x1b2836,0.0042);
 }
 
-function sublimerMateriauxUE(racine,profil){
-  const hairCol=profil&&profil.hair?new THREE.Color(profil.hair):null;
-  const outfitCol=profil&&profil.outfit?new THREE.Color(profil.outfit):null;
-  const accentCol=profil&&profil.accent?new THREE.Color(profil.accent):null;
-
+function sublimerMateriauxUE(racine){
   racine.traverse(n=>{
     if(!n.isMesh||!n.material)return;
-    const nm=(n.name||'').toLowerCase();
     const mats=Array.isArray(n.material)?n.material:[n.material];
-    const clonedMats=mats.map(orig=>{
-      const m=profil?orig.clone():orig;
-      const mn=(m.name||'').toLowerCase();
+    mats.forEach(m=>{
       if(envTexUE&&!m.envMap){m.envMap=envTexUE;m.envMapIntensity=1.25;}
       if(m.isMeshStandardMaterial||m.isMeshPhysicalMaterial){
-        if(m.roughness===undefined||m.roughness>0.85)m.roughness=0.50;
+        if(m.roughness===undefined||m.roughness>0.85)m.roughness=0.48;
+        m.needsUpdate=true;
       }
-      if(profil&&m.color){
-        const lum=m.color.r*0.299+m.color.g*0.587+m.color.b*0.114;
-        const estPeau=/skin|face|body|head|visage|peau/.test(nm+' '+mn)||(lum>0.72&&m.color.r>m.color.b*1.12);
-        const estCheveux=/hair|cheveux|bang|fringe|braid|tail|horn|antler/.test(nm+' '+mn);
-        if(!estPeau){
-          if(estCheveux&&hairCol){
-            m.color.copy(hairCol);
-            m.roughness=0.36;
-          }else if(outfitCol){
-            m.color.lerp(outfitCol,0.68);
-          }
-          if(accentCol&&m.emissive){
-            m.emissive.copy(accentCol);
-            m.emissiveIntensity=0.14;
-          }
-        }
-      }
-      m.needsUpdate=true;
-      return m;
     });
-    n.material=Array.isArray(n.material)?clonedMats:clonedMats[0];
   });
 }
 activerRenduUnreal();
@@ -122,10 +98,7 @@ function trouverOs(racine){
 
   allBones.forEach(n=>{
     const nm=n.name.toLowerCase();
-    if(/head|tete/.test(nm)&&!/top|end/.test(nm))os.tete=n;
-    else if(/spine|chest|torso|bust/.test(nm))os.torse=n;
-    else if(/pelvis|hip/.test(nm)&&!/l|r|left|right/.test(nm))os.bassin=n;
-    else if(/thigh|upleg|cuisse|upperleg|leg_u|hip_l|hip_r/.test(nm)){
+    if(/thigh|upleg|cuisse|upperleg|leg_u|hip_l|hip_r/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.cuisseG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.cuisseD=n;
     }else if(/calf|shin|lowerleg|mollet|knee|genou|leg_l|leg_r/.test(nm)&&!/upper|up|thigh/.test(nm)){
@@ -154,16 +127,14 @@ function trouverOs(racine){
     const kneeY=box.min.y+h*0.26;
     const footY=box.min.y+h*0.09;
     const chestY=box.min.y+h*0.74;
-    const headY=box.min.y+h*0.86;
     const pos=new THREE.Vector3();
 
     for(const b of allBones){
+      if(!b.children.some(c=>c.isBone))continue;
       b.getWorldPosition(pos);
       const localPos=racine.worldToLocal(pos.clone());
       const x=localPos.x*racine.scale.x;
       const y=pos.y;
-      if(Math.abs(x)<=0.04&&Math.abs(y-headY)<h*0.07&&!os.tete)os.tete=b;
-      if(!b.children.some(c=>c.isBone))continue;
       if(Math.abs(x)>0.04){
         const isLeft=x>0;
         if(Math.abs(y-midY)<h*0.11){
@@ -260,183 +231,18 @@ function preparerPostureAssise(racine,os){
   return poses;
 }
 
-/* ============================================================================
-   3. PERSONNALISATION ANIME WAIFU DISTINCTE PAR PERSONNAGE SECONDAIRE
-   (Coiffures 3D : couettes, queue de cheval, ondulations ; oreilles neko/renard,
-   rubans de taille, jupe volants, diadème, ailes de fée, proportions uniques)
-   ============================================================================ */
-const PROFILS_WAIFUS=[
-  {nom:'Meiko',  hair:'#ff4d8d', outfit:'#ff85a1', accent:'#ffe066', style:'twintails', ears:'cat',   skirt:true,  wings:false, scaleXZ:1.02, scaleY:0.99},
-  {nom:'Sélène', hair:'#8b5cf6', outfit:'#311042', accent:'#c084fc', style:'ponytail',  ears:'crown', skirt:true,  wings:true,  scaleXZ:0.98, scaleY:1.03},
-  {nom:'Aoi',    hair:'#0ea5e9', outfit:'#e0f2fe', accent:'#38bdf8', style:'longwaves', ears:'ribbon',skirt:false, wings:false, scaleXZ:0.97, scaleY:1.01},
-  {nom:'Riku',   hair:'#f97316', outfit:'#1e293b', accent:'#fb923c', style:'twintails', ears:'fox',   skirt:true,  wings:false, scaleXZ:1.03, scaleY:0.97},
-  {nom:'Hina',   hair:'#fde047', outfit:'#ec4899', accent:'#fef08a', style:'ponytail',  ears:'ribbon',skirt:true,  wings:true,  scaleXZ:0.96, scaleY:0.98},
-  {nom:'Yuna',   hair:'#f8fafc', outfit:'#6366f1', accent:'#a5b4fc', style:'longwaves', ears:'crown', skirt:true,  wings:false, scaleXZ:0.99, scaleY:1.02},
-  {nom:'Kira',   hair:'#e11d48', outfit:'#18181b', accent:'#fda4af', style:'twintails', ears:'cat',   skirt:false, wings:false, scaleXZ:1.04, scaleY:1.00},
-  {nom:'Mina',   hair:'#34d399', outfit:'#064e3b', accent:'#6ee7b7', style:'ponytail',  ears:'fox',   skirt:true,  wings:true,  scaleXZ:0.98, scaleY:0.99}
-];
-
-function ajouterAccessoiresWaifu(w,o,profil){
-  if(!profil)return;
-  /* Retire les bois de cerf de l'héroïne sur les PNJ pour qu'elles aient chacune leur propre style */
-  o.traverse(n=>{
-    const nm=(n.name||'').toLowerCase();
-    if(/antler|horn|deer_horn/.test(nm))n.visible=false;
-  });
-
-  const accGroup=new THREE.Group();
-  accGroup.name='WaifuStyle_'+profil.style;
-  w.add(accGroup);
-
-  const matHair=new THREE.MeshStandardMaterial({
-    color:new THREE.Color(profil.hair),
-    roughness:0.35,
-    metalness:0.08,
-    envMap:envTexUE||null
-  });
-  const matAccent=new THREE.MeshStandardMaterial({
-    color:new THREE.Color(profil.accent),
-    emissive:new THREE.Color(profil.accent),
-    emissiveIntensity:0.25,
-    roughness:0.3,
-    metalness:0.45
-  });
-  const matOutfit=new THREE.MeshStandardMaterial({
-    color:new THREE.Color(profil.outfit),
-    roughness:0.45,
-    metalness:0.12,
-    side:THREE.DoubleSide,
-    envMap:envTexUE||null
-  });
-
-  const headY=2.18;
-
-  /* 1. Coiffure 3D sculptée */
-  if(profil.style==='twintails'){
-    for(const side of [-1,1]){
-      const pom=new THREE.Mesh(new THREE.SphereGeometry(0.065,14,14),matAccent);
-      pom.position.set(side*0.20,headY+0.08,-0.06);
-      accGroup.add(pom);
-
-      const tail=new THREE.Mesh(new THREE.ConeGeometry(0.11,0.88,16),matHair);
-      tail.position.set(side*0.28,headY-0.30,-0.12);
-      tail.rotation.z=side*-0.24;
-      tail.rotation.x=0.14;
-      tail.castShadow=true;
-      accGroup.add(tail);
-
-      const tip=new THREE.Mesh(new THREE.SphereGeometry(0.075,12,12),matHair);
-      tip.scale.set(1,1.6,1);
-      tip.position.set(side*0.38,headY-0.72,-0.18);
-      accGroup.add(tip);
-    }
-  }else if(profil.style==='ponytail'){
-    const band=new THREE.Mesh(new THREE.TorusGeometry(0.06,0.022,10,20),matAccent);
-    band.position.set(0,headY+0.07,-0.17);
-    band.rotation.x=0.45;
-    accGroup.add(band);
-
-    const pony=new THREE.Mesh(new THREE.ConeGeometry(0.14,0.96,18),matHair);
-    pony.position.set(0,headY-0.34,-0.28);
-    pony.rotation.x=0.26;
-    pony.castShadow=true;
-    accGroup.add(pony);
-  }else if(profil.style==='longwaves'){
-    for(const side of [-0.14,0,0.14]){
-      const lock=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.11,0.92,14),matHair);
-      lock.position.set(side,headY-0.42,-0.17);
-      lock.rotation.x=0.08;
-      lock.castShadow=true;
-      accGroup.add(lock);
-    }
-  }
-
-  /* 2. Accessoires de tête (Oreilles Neko, Renard, Ruban géant ou Diadème) */
-  if(profil.ears==='cat'||profil.ears==='fox'){
-    const hEar=profil.ears==='fox'?0.24:0.18;
-    for(const side of [-1,1]){
-      const ear=new THREE.Mesh(new THREE.ConeGeometry(0.08,hEar,4),matHair);
-      ear.position.set(side*0.13,headY+0.25,0.01);
-      ear.rotation.z=side*-0.28;
-      ear.rotation.y=side*0.35;
-      ear.castShadow=true;
-      accGroup.add(ear);
-
-      const inner=new THREE.Mesh(new THREE.ConeGeometry(0.045,hEar*0.7,4),matAccent);
-      inner.position.set(side*0.128,headY+0.24,0.03);
-      inner.rotation.z=side*-0.28;
-      inner.rotation.y=side*0.35;
-      accGroup.add(inner);
-    }
-  }else if(profil.ears==='ribbon'){
-    for(const side of [-1,1]){
-      const wing=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.22,12),matAccent);
-      wing.position.set(side*0.13,headY+0.22,-0.04);
-      wing.rotation.z=side*1.15;
-      accGroup.add(wing);
-    }
-    const knot=new THREE.Mesh(new THREE.SphereGeometry(0.045,10,10),matAccent);
-    knot.position.set(0,headY+0.21,-0.04);
-    accGroup.add(knot);
-  }else if(profil.ears==='crown'){
-    const tiara=new THREE.Mesh(new THREE.TorusGeometry(0.14,0.018,10,24,Math.PI),matAccent);
-    tiara.position.set(0,headY+0.19,0.04);
-    tiara.rotation.x=-0.35;
-    accGroup.add(tiara);
-  }
-
-  /* 3. Jupe volants anime & ruban de taille */
-  if(profil.skirt){
-    const skirt=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.38,0.34,24,1,true),matOutfit);
-    skirt.position.set(0,1.16,0);
-    skirt.castShadow=true;
-    accGroup.add(skirt);
-
-    const hem=new THREE.Mesh(new THREE.TorusGeometry(0.38,0.016,8,28),matAccent);
-    hem.rotation.x=Math.PI/2;
-    hem.position.set(0,0.99,0);
-    accGroup.add(hem);
-  }
-
-  /* 4. Petites ailes féeriques lumineuses dans le dos pour certaines compagnes */
-  if(profil.wings){
-    const matWing=new THREE.MeshPhysicalMaterial({
-      color:new THREE.Color(profil.accent),
-      emissive:new THREE.Color(profil.accent),
-      emissiveIntensity:0.35,
-      transparent:true,
-      opacity:0.55,
-      roughness:0.15,
-      side:THREE.DoubleSide
-    });
-    for(const side of [-1,1]){
-      const wTop=new THREE.Mesh(new THREE.CircleGeometry(0.26,18),matWing);
-      wTop.scale.set(0.65,1.45,1);
-      wTop.position.set(side*0.24,1.68,-0.16);
-      wTop.rotation.y=side*0.42;
-      wTop.rotation.z=side*-0.35;
-      accGroup.add(wTop);
-    }
-  }
-}
-
-function isolerAnimeGirl(gltfScene){
-  let o=gltfScene;
-  o.traverse(n=>{
-    const nom=(n.name||'').toLowerCase();
-    if(/wall|chair|photo|matborder|backing|floor|ground|room|diorama/.test(nom))n.visible=false;
-  });
-  const cible=o.getObjectByName('DeerElf_Root_124')||o.getObjectByName('deer_elf_idle_breathing.glb_126');
-  if(cible)o=cible;
-  return o;
-}
-
-function poser(fichier,parent,pret,tailleCustom,profil){
-  const estAnimeGirl=(fichier==='perso'||fichier==='meiko'||fichier==='selene'||fichier==='aoi'||fichier==='riku');
+function poser(fichier,parent,pret,tailleCustom){
   const url='models/'+fichier+'.glb';
-  const onLoaded=gltf=>{
+  loader.load(url,gltf=>{
     let o=gltf.scene;
-    if(estAnimeGirl)o=isolerAnimeGirl(o);
+    if(fichier==='perso'){
+      o.traverse(n=>{
+        const nom=(n.name||'').toLowerCase();
+        if(/wall|chair|photo|matborder|backing|floor|ground|room|diorama/.test(nom))n.visible=false;
+      });
+      const cible=o.getObjectByName('DeerElf_Root_124')||o.getObjectByName('deer_elf_idle_breathing.glb_126');
+      if(cible)o=cible;
+    }
 
     const w=new THREE.Group();
     w.rotation.y=TOURNE;
@@ -465,23 +271,20 @@ function poser(fichier,parent,pret,tailleCustom,profil){
 
     const dim=fichier==='dragon'?Math.max(b.max.z-b.min.z,b.max.y-b.min.y):(b.max.y-b.min.y);
     const h=dim||1,k=(tailleCustom||TAILLE)/h,c=b.getCenter(new THREE.Vector3());
-    const sx=profil&&profil.scaleXZ?k*profil.scaleXZ:k;
-    const sy=profil&&profil.scaleY?k*profil.scaleY:k;
-    o.scale.set(sx,sy,sx);
-    o.position.set(-c.x*sx, -b.min.y*sy + (estAnimeGirl?0.03:0), -c.z*sx);
+    o.scale.setScalar(k);
+    o.position.set(-c.x*k, -b.min.y*k + (fichier==='perso'?0.03:0), -c.z*k);
     o.updateMatrixWorld(true);
 
-    sublimerMateriauxUE(o,profil);
-    if(profil)ajouterAccessoiresWaifu(w,o,profil);
+    sublimerMateriauxUE(o);
 
     const os=trouverOs(o);
     const mix=new THREE.AnimationMixer(o);
     const rawIdle=gltf.animations.find(x=>/idle|repos|stand|breath|hover/i.test(x.name))||gltf.animations[0];
-    const cleanIdle=estAnimeGirl?nettoyerClip(rawIdle):rawIdle;
+    const cleanIdle=fichier==='perso'?nettoyerClip(rawIdle):rawIdle;
     const repos=cleanIdle?mix.clipAction(cleanIdle):null;
 
     const rawWalk=gltf.animations.find(x=>/run|walk|march|cour|fly/i.test(x.name));
-    const walkClip=rawWalk?(estAnimeGirl?nettoyerClip(rawWalk):rawWalk):(estAnimeGirl?creerClipMarche(o,os):null);
+    const walkClip=rawWalk?(fichier==='perso'?nettoyerClip(rawWalk):rawWalk):(fichier==='perso'?creerClipMarche(o,os):null);
     const marche=walkClip?mix.clipAction(walkClip):repos;
 
     const posesAssis=fichier==='perso'?preparerPostureAssise(o,os):[];
@@ -489,13 +292,7 @@ function poser(fichier,parent,pret,tailleCustom,profil){
     if(repos)repos.play();
     mixers.push(mix);
     pret(w,o,mix,repos,marche,posesAssis,os);
-  };
-
-  loader.load(url,onLoaded,undefined,()=>{
-    if(estAnimeGirl&&fichier!=='perso'){
-      loader.load('models/perso.glb',onLoaded,undefined,()=>{});
-    }
-  });
+  },undefined,()=>{});
 }
 
 let dragonObjActif=null;
@@ -604,7 +401,7 @@ poser('perso',hero,(w,o,mix,repos,marche,posesAssis,os)=>{
 });
 
 /* ============================================================================
-   4. REMPLACEMENT GARANTI DU DRAGON BLEU PAR LE DRAGON FÉE CÉLESTE (models/dragon.glb)
+   3. REMPLACEMENT GARANTI DU DRAGON BLEU PAR LE DRAGON FÉE CÉLESTE (models/dragon.glb)
    ============================================================================ */
 let dragonRemplace=false;
 
@@ -659,58 +456,102 @@ function trouverGroupeDragon(){
 })();
 
 /* ============================================================================
-   5. REMPLACEMENT DE TOUS LES PERSONNAGES SECONDAIRES & VILLAGEOIS EN ANIME GIRLS
-      AVEC COIFFURES, TENUES ET ACCESSOIRES UNIQUES PAR PERSONNAGE
+   4. REMPLACEMENT UNIQUEMENT DES COMPAGNES ET VILLAGEOISES PACIFIQUES
+      (Strictement exclu pour tous les monstres, boss, ennemis et créatures)
    ============================================================================ */
 const pnjRemplaces=new WeakSet();
+const MODELES_WAIFUS=['meiko','selene','aoi','riku'];
 
-function remplacerPNJ(g,fichier,profil){
-  if(!g||pnjRemplaces.has(g)||g===hero)return;
+/* Liste blanche stricte des noms de compagnes et villageois pacifiques du jeu */
+const NOMS_VILLAGEOIS_AUTORISES=new Set([
+  'meiko','sélène','selene','aoi','riku',
+  'lyra','aria','elena','claire','sophie','iris','luna','maya','nina','chloe','chloé',
+  'alice','emma','lea','léa','mila','rose','eva','inès','ines','jade','zoe','zoé',
+  'marchand','marchande','forgeron','forgeronne','aubergiste','villageois','villageoise',
+  'garde','prêtresse','pretresse','guérisseuse','guerisseuse','sage','maire','habitant','habitante'
+]);
+
+/* Mots-clés de monstres/ennemis à ne JAMAIS remplacer */
+const REGEX_MONSTRES=/slime|goblin|gobelin|loup|wolf|squelette|skeleton|orc|troll|golem|demon|démon|boss|ombre|shadow|spectre|fantome|fantôme|araignee|araignée|spider|wyvern|hydre|hydra|gardien|guardian|monstre|monster|ennemi|enemy|bandit|pirate|chevalier noir|dark/i;
+
+function estEnnemiOuMonstre(obj){
+  if(!obj)return true;
+  const nom=(obj.name||'').toLowerCase();
+  if(REGEX_MONSTRES.test(nom))return true;
+  if(obj.userData&&(obj.userData.isEnemy||obj.userData.isMonster||obj.userData.isBoss||obj.userData.hostile||obj.userData.hp!==undefined))return true;
+
+  /* Vérifie si l'objet appartient aux listes globales d'ennemis/monstres du jeu */
+  try{
+    if(typeof enemies!=='undefined'&&Array.isArray(enemies)&&enemies.some(e=>e===obj||e.mesh===obj||e.group===obj))return true;
+    if(typeof monsters!=='undefined'&&Array.isArray(monsters)&&monsters.some(m=>m===obj||m.mesh===obj||m.group===obj))return true;
+    if(typeof bosses!=='undefined'&&Array.isArray(bosses)&&bosses.some(b=>b===obj||b.mesh===obj||b.group===obj))return true;
+  }catch(e){}
+
+  return false;
+}
+
+function estVillageoisPacifique(obj){
+  if(!obj||!obj.isGroup||obj===hero||pnjRemplaces.has(obj))return false;
+  if(dragonObjActif&&obj===dragonObjActif)return false;
+  if(estEnnemiOuMonstre(obj))return false;
+
+  const nom=(obj.name||'').trim().toLowerCase();
+  if(nom&&NOMS_VILLAGEOIS_AUTORISES.has(nom))return true;
+  if(obj.userData&&(obj.userData.isVillager||obj.userData.isNPC||obj.userData.dialogue))return true;
+
+  /* Vérifie si l'objet est dans la liste globale des PNJ/villageois du jeu (hors ennemis) */
+  try{
+    if(typeof npcs!=='undefined'&&Array.isArray(npcs)&&npcs.some(n=>n===obj||n.mesh===obj||n.group===obj))return true;
+    if(typeof villagers!=='undefined'&&Array.isArray(villagers)&&villagers.some(v=>v===obj||v.mesh===obj||v.group===obj))return true;
+  }catch(e){}
+
+  /* Détection prudente : uniquement les PNJ humanoïdes dans la zone du village (distance < 110 du point de départ)
+     possédant une étiquette Sprite et ne portant pas d'arme hostile */
+  const distVillage=Math.hypot(obj.position.x,obj.position.z);
+  const aUneEtiquette=obj.children.some(c=>c.isSprite);
+  if(aUneEtiquette&&distVillage<110&&nom&&!REGEX_MONSTRES.test(nom)){
+    let meshCount=0;
+    obj.traverse(m=>{if(m.isMesh)meshCount++;});
+    if(meshCount>=6&&meshCount<=22)return true;
+  }
+  return false;
+}
+
+function remplacerPNJ(g,fichier){
+  if(!g||pnjRemplaces.has(g)||g===hero||estEnnemiOuMonstre(g))return;
   pnjRemplaces.add(g);
   const anciens=[];
   g.traverse(n=>{if(n.isMesh)anciens.push(n);});
-  poser(fichier,g,(w,o,mix,repos,marche)=>{
+  poser(fichier,g,(w,o)=>{
     anciens.forEach(n=>{n.visible=false;});
-    let courant=repos,av=g.position.clone();
+    let av=g.position.clone(),phase=Math.random()*6.28;
+    const baseY=w.position.y;
     (function suivrePNJ(){
       requestAnimationFrame(suivrePNJ);
       if(!g.parent)return;
       const bouge=Math.hypot(g.position.x-av.x,g.position.z-av.z)>.01;
       av.copy(g.position);
-      const voulu=bouge?marche:repos;
-      if(voulu&&voulu!==courant){
-        courant&&courant.fadeOut(.2);
-        voulu.reset().fadeIn(.2).play();
-        courant=voulu;
-      }
+      phase+=bouge?0.18:0.04;
+      w.position.y=baseY+(bouge?Math.abs(Math.sin(phase))*0.06:Math.sin(phase)*0.015);
+      w.rotation.z=bouge?Math.sin(phase)*0.035:0;
     })();
-  },2.42,profil);
+  },2.42);
 }
 
-/* 4 compagnes principales avec leurs coiffures et styles dédiés */
-for(const[f,nom,idx]of[
-  ['meiko','Meiko',0],
-  ['selene','Sélène',1],
-  ['aoi','Aoi',2],
-  ['riku','Riku',3]
-]){
+/* 1. Compagnes principales */
+for(const[f,nom]of[['meiko','Meiko'],['selene','Sélène'],['aoi','Aoi'],['riku','Riku']]){
   const g=scene.getObjectByName(nom);
-  if(g)remplacerPNJ(g,f,PROFILS_WAIFUS[idx]);
+  if(g)remplacerPNJ(g,f);
 }
 
-/* Scan automatique de tous les villageois / PNJ secondaires de la scène */
-let indexWaifu=4;
+/* 2. Villageois pacifiques uniquement (les monstres sont strictement ignorés) */
+let indexWaifu=0;
 function scannerVillageois(){
   scene.traverse(obj=>{
-    if(!obj.isGroup||obj===hero||pnjRemplaces.has(obj))return;
-    if(dragonObjActif&&obj===dragonObjActif)return;
-    const aUneEtiquette=obj.children.some(c=>c.isSprite);
-    let meshCount=0;
-    obj.traverse(m=>{if(m.isMesh)meshCount++;});
-    if(aUneEtiquette&&meshCount>=4&&meshCount<=28){
-      const profil=PROFILS_WAIFUS[indexWaifu%PROFILS_WAIFUS.length];
+    if(estVillageoisPacifique(obj)){
+      const fichier=MODELES_WAIFUS[indexWaifu%MODELES_WAIFUS.length];
       indexWaifu++;
-      remplacerPNJ(obj,'perso',profil);
+      remplacerPNJ(obj,fichier);
     }
   });
 }
