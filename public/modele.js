@@ -1,4 +1,4 @@
-/* Modèles 3D importés : models/perso.glb (héroïne), meiko.glb, selene.glb, aoi.glb, riku.glb.
+/* Modèles 3D importés : models/perso.glb (héroïne), models/dragon.glb (monture dragon), meiko.glb, selene.glb, aoi.glb, riku.glb.
    Sans fichier, le personnage d'origine reste en place. */
 (()=>{const TAILLE=2.45,TOURNE=0; /* mettre Math.PI si le modèle avance à reculons */
 if(!THREE.GLTFLoader)return;const loader=new THREE.GLTFLoader(),mixers=[];
@@ -10,8 +10,8 @@ function nettoyerClip(clip){
   return new THREE.AnimationClip(clip.name+'_clean',clip.duration,tracks);
 }
 
-/* Création d'une vraie animation KeyframeClip de marche adaptée au squelette du GLB */
-function creerClipMarche(racine){
+/* Détection des os principaux du squelette */
+function trouverOs(racine){
   const os={};
   racine.traverse(n=>{
     if(!n.isBone)return;
@@ -22,59 +22,71 @@ function creerClipMarche(racine){
     }else if(/calf|shin|lowerleg|mollet/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.genouG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.genouD=n;
+    }else if(/foot|ankle|pied|cheville/.test(nm)&&!/toe/.test(nm)){
+      if(/l|left|gauche|_l|\.l/.test(nm))os.piedG=n;
+      else if(/r|right|droit|_r|\.r/.test(nm))os.piedD=n;
     }else if(/upperarm|shoulder|arm/.test(nm)&&!/fore|lower|hand|twist/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.brasG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.brasD=n;
     }else if(/forearm|lowerarm|elbow/.test(nm)){
       if(/l|left|gauche|_l|\.l/.test(nm))os.coudeG=n;
       else if(/r|right|droit|_r|\.r/.test(nm))os.coudeD=n;
+    }else if(/spine|torse|chest/.test(nm)&&!os.torse){
+      os.torse=n;
     }
   });
-
-  const T=0.8; // durée d'un cycle complet de pas (en secondes)
-  const times=[0, 0.2, 0.4, 0.6, 0.8];
-  const tracks=[];
-
-  // Détecte automatiquement quel axe local plie la jambe/le bras vers l'avant selon l'orientation du rig
-  function axeAvant(bone){
-    if(!bone)return new THREE.Vector3(1,0,0);
-    // Sur les rigs Mixamo/Blender standard, l'axe X local contrôle la flexion avant/arrière
-    return new THREE.Vector3(1,0,0);
-  }
-
-  function pisteRot(bone,angles){
-    if(!bone)return;
-    const base=bone.quaternion.clone();
-    const axe=axeAvant(bone);
-    const vals=[];
-    for(const a of angles){
-      const q=base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axe,a));
-      vals.push(q.x,q.y,q.z,q.w);
-    }
-    tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',times,vals));
-  }
-
-  // Jambes : balancement naturel avant / arrière
-  pisteRot(os.cuisseG,[ 0.45,  0.00, -0.45,  0.00,  0.45]);
-  pisteRot(os.cuisseD,[-0.45,  0.00,  0.45,  0.00, -0.45]);
-
-  // Genoux : flexion uniquement vers l'arrière quand la jambe passe
-  pisteRot(os.genouG,[ 0.05,  0.00,  0.10,  0.55,  0.05]);
-  pisteRot(os.genouD,[ 0.10,  0.55,  0.05,  0.00,  0.10]);
-
-  // Bras gauche : balancement opposé à la jambe gauche
-  pisteRot(os.brasG, [-0.30,  0.00,  0.30,  0.00, -0.30]);
-  pisteRot(os.coudeG,[-0.20, -0.15, -0.10, -0.15, -0.20]);
-
-  // Bras droit (tient l'épée) : mouvement léger et stable pour garder l'épée bien en main
-  pisteRot(os.brasD, [ 0.12,  0.05, -0.08,  0.05,  0.12]);
-  pisteRot(os.coudeD,[-0.35, -0.35, -0.35, -0.35, -0.35]);
-
-  if(tracks.length===0)return null;
-  return new THREE.AnimationClip('Walk_Generated',T,tracks);
+  return os;
 }
 
-function poser(fichier,parent,pret){loader.load('models/'+fichier+'.glb',gltf=>{let o=gltf.scene;
+function axeFlexion(bone,racine){
+  if(!bone)return new THREE.Vector3(1,0,0);
+  const droiteMonde=new THREE.Vector3(1,0,0).applyQuaternion(racine.getWorldQuaternion(new THREE.Quaternion()));
+  const qInv=bone.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const droiteLocal=droiteMonde.applyQuaternion(qInv).normalize();
+  const ax=Math.abs(droiteLocal.x),ay=Math.abs(droiteLocal.y),az=Math.abs(droiteLocal.z);
+  if(ax>=ay&&ax>=az)return new THREE.Vector3(Math.sign(droiteLocal.x)||1,0,0);
+  if(ay>=ax&&ay>=az)return new THREE.Vector3(0,Math.sign(droiteLocal.y)||1,0);
+  return new THREE.Vector3(0,0,Math.sign(droiteLocal.z)||1);
+}
+
+function creerClipMarche(racine,os){
+  const T=0.76,times=[0,0.19,0.38,0.57,0.76],tracks=[];
+  function pisteRot(bone,angles){
+    if(!bone)return;
+    const base=bone.quaternion.clone(),axe=axeFlexion(bone,racine),vals=[];
+    for(const a of angles){const q=base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axe,a));vals.push(q.x,q.y,q.z,q.w);}
+    tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',times,vals));
+  }
+  pisteRot(os.cuisseG,[ 0.52,  0.00, -0.48,  0.00,  0.52]);
+  pisteRot(os.cuisseD,[-0.48,  0.00,  0.52,  0.00, -0.48]);
+  pisteRot(os.genouG,[ 0.08,  0.05,  0.15,  0.65,  0.08]);
+  pisteRot(os.genouD,[ 0.15,  0.65,  0.08,  0.05,  0.15]);
+  pisteRot(os.piedG, [-0.22,  0.00,  0.28, -0.15, -0.22]);
+  pisteRot(os.piedD, [ 0.28, -0.15, -0.22,  0.00,  0.28]);
+  pisteRot(os.brasG, [-0.32,  0.00,  0.32,  0.00, -0.32]);
+  pisteRot(os.coudeG,[-0.22, -0.14, -0.08, -0.14, -0.22]);
+  pisteRot(os.brasD, [ 0.32,  0.00, -0.32,  0.00,  0.32]);
+  pisteRot(os.coudeD,[-0.22, -0.14, -0.08, -0.14, -0.22]);
+  return tracks.length?new THREE.AnimationClip('Walk_Full',T,tracks):null;
+}
+
+function creerClipAssis(racine,os){
+  const times=[0,0.5],tracks=[];
+  function pisteFixe(bone,angle){
+    if(!bone)return;
+    const base=bone.quaternion.clone(),axe=axeFlexion(bone,racine);
+    const q=base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axe,angle));
+    tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',times,[q.x,q.y,q.z,q.w,q.x,q.y,q.z,q.w]));
+  }
+  pisteFixe(os.cuisseG, 1.25); pisteFixe(os.cuisseD, 1.25);
+  pisteFixe(os.genouG, 1.35); pisteFixe(os.genouD, 1.35);
+  pisteFixe(os.piedG, -0.15); pisteFixe(os.piedD, -0.15);
+  pisteFixe(os.brasG,  0.35); pisteFixe(os.coudeG,-0.45);
+  pisteFixe(os.brasD,  0.35); pisteFixe(os.coudeD,-0.45);
+  return tracks.length?new THREE.AnimationClip('Sit_Dragon',0.5,tracks):null;
+}
+
+function poser(fichier,parent,pret,tailleCustom){loader.load('models/'+fichier+'.glb',gltf=>{let o=gltf.scene;
  if(fichier==='perso'){
    o.traverse(n=>{const nom=(n.name||'').toLowerCase();
      if(/wall|chair|photo|matborder|backing|floor|ground|room|diorama/.test(nom))n.visible=false});
@@ -85,77 +97,95 @@ function poser(fichier,parent,pret){loader.load('models/'+fichier+'.glb',gltf=>{
  o.updateMatrixWorld(true);
  o.traverse(n=>{if(n.isMesh&&n.visible){n.castShadow=true;n.frustumCulled=false;b.expandByObject(n)}});
  if(b.isEmpty())b.setFromObject(o);
- const h=(b.max.y-b.min.y)||1,k=TAILLE/h,c=b.getCenter(new THREE.Vector3());
+ const dim=fichier==='dragon'?Math.max(b.max.z-b.min.z,b.max.y-b.min.y):(b.max.y-b.min.y);
+ const h=dim||1,k=(tailleCustom||TAILLE)/h,c=b.getCenter(new THREE.Vector3());
  o.scale.multiplyScalar(k);o.position.set(-c.x*k,-b.min.y*k,-c.z*k);w.add(o);w.rotation.y=TOURNE;parent.add(w);
 
+ const os=trouverOs(o);
  const mix=new THREE.AnimationMixer(o);
- const rawIdle=gltf.animations.find(x=>/idle|repos|stand|breath/i.test(x.name))||gltf.animations[0];
- const cleanIdle=nettoyerClip(rawIdle);
+ const rawIdle=gltf.animations.find(x=>/idle|repos|stand|breath|hover/i.test(x.name))||gltf.animations[0];
+ const cleanIdle=fichier==='perso'?nettoyerClip(rawIdle):rawIdle;
  const repos=cleanIdle?mix.clipAction(cleanIdle):null;
 
- const rawWalk=gltf.animations.find(x=>/run|walk|march|cour/i.test(x.name));
- const walkClip=rawWalk?nettoyerClip(rawWalk):creerClipMarche(o);
+ const rawWalk=gltf.animations.find(x=>/run|walk|march|cour|fly/i.test(x.name));
+ const walkClip=rawWalk?(fichier==='perso'?nettoyerClip(rawWalk):rawWalk):(fichier==='perso'?creerClipMarche(o,os):null);
  const marche=walkClip?mix.clipAction(walkClip):repos;
+
+ const sitClip=fichier==='perso'?creerClipAssis(o,os):null;
+ const assis=sitClip?mix.clipAction(sitClip):repos;
 
  if(repos)repos.play();
  mixers.push(mix);
- pret(w,o,mix,repos,marche)},undefined,()=>{})}
+ pret(w,o,mix,repos,marche,assis)},undefined,()=>{})}
 
-/* Héroïne : corps GLB propre + épée synchronisée sur l'os de la main droite sans casser les attaques */
-poser('perso',hero,(w,o,mix,repos,marche)=>{
+/* Héroïne */
+poser('perso',hero,(w,o,mix,repos,marche,assis)=>{
  const corps=[],arme=n=>{for(;n;n=n.parent)if(n===hand)return true;return false},interne=new Set();
  w.traverse(n=>interne.add(n));
  hero.traverse(n=>{if((n.isMesh||n.isSprite)&&!interne.has(n)&&!arme(n))corps.push(n)});
  const montrer=oui=>{w.visible=oui;corps.forEach(n=>n.visible=!oui)};
  montrer(true);window.glbSwap=montrer;
 
- // Recherche de l'os de la main droite du modèle GLB
- let mainOs=null;
- o.traverse(n=>{
-   if(!n.isBone)return;
-   const nm=n.name.toLowerCase();
-   if(/hand.*r|r.*hand|righthand|main.*d/.test(nm))mainOs=n;
-   else if(!mainOs&&/hand/.test(nm))mainOs=n;
- });
-
- // On laisse 'hand' dans le groupe 'hero' pour que toutes les attaques (perso.js) fonctionnent à 100%,
- // mais on aligne sa position exacte sur la main droite du modèle GLB à chaque frame hors attaque !
- const wp=new THREE.Vector3(),wq=new THREE.Quaternion();
  if(typeof hand!=='undefined'&&hand){
    hand.visible=true;
    if(hand.parent)hand.parent.visible=true;
  }
 
+ function estSurDragon(){
+   if(typeof mounted!=='undefined'&&mounted)return true;
+   if(typeof onDragon!=='undefined'&&onDragon)return true;
+   if(typeof riding!=='undefined'&&riding)return true;
+   if(typeof dragon!=='undefined'&&dragon&&hero.parent===dragon)return true;
+   if(hero.parent&&hero.parent!==scene&&hero.parent.name&&/dragon|mount|monture/i.test(hero.parent.name))return true;
+   return false;
+ }
+
  let courant=repos;
  const av=hero.position.clone();
+ const baseY=w.position.y;
 
  (function suivre(){
    requestAnimationFrame(suivre);
+   const surDragon=estSurDragon();
    const dist=Math.hypot(hero.position.x-av.x,hero.position.z-av.z);
    const bouge=dist>.005;
    av.copy(hero.position);
 
-   // Transition propre entre repos et marche
-   const voulu=bouge?marche:repos;
-   if(voulu&&voulu!==courant){
-     if(courant)courant.fadeOut(.18);
-     if(voulu){voulu.reset().fadeIn(.18).play();}
-     courant=voulu;
+   let voulu=repos;
+   if(surDragon&&assis){
+     voulu=assis;
+     w.position.y=baseY-0.42;
+   }else{
+     w.position.y=baseY;
+     voulu=bouge?marche:repos;
    }
 
-   // Verrouiller la position de l'épée dans la paume droite du modèle GLB
-   if(mainOs&&typeof hand!=='undefined'&&hand){
-     o.updateMatrixWorld(true);
-     mainOs.getWorldPosition(wp);
-     hero.worldToLocal(wp);
-     // Détecte si une attaque est en cours (rotation importante du bras/main d'origine)
-     const enAttaque=hand.parent&&Math.abs(hand.parent.rotation.x)>0.6;
-     if(!enAttaque){
-       hand.position.copy(wp);
-     }
+   if(voulu&&voulu!==courant){
+     if(courant)courant.fadeOut(.15);
+     if(voulu){voulu.reset().fadeIn(.15).play();}
+     courant=voulu;
    }
  })();
 });
+
+/* Dragon 3D GLB (remplace le dragon géométrique du jeu s'il existe dans la scène) */
+(function chercherDragon(){
+  const dObj=(typeof dragon!=='undefined'&&dragon)||scene.getObjectByName('Dragon')||scene.getObjectByName('dragon');
+  if(!dObj){setTimeout(chercherDragon,500);return;}
+  poser('dragon',dObj,(w,o,mix,repos,vol)=>{
+    const interne=new Set();w.traverse(n=>interne.add(n));
+    dObj.traverse(n=>{if((n.isMesh||n.isSprite)&&!interne.has(n)&&n!==hero&&!hero.getObjectById(n.id))n.visible=false});
+    w.position.y=-0.6;
+    let courant=repos,av=dObj.position.clone();
+    (function suivreDragon(){
+      requestAnimationFrame(suivreDragon);
+      const bouge=Math.hypot(dObj.position.x-av.x,dObj.position.z-av.z)>.02;
+      av.copy(dObj.position);
+      const voulu=bouge?vol:repos;
+      if(voulu&&voulu!==courant){courant&&courant.fadeOut(.2);voulu.reset().fadeIn(.2).play();courant=voulu;}
+    })();
+  },6.2);
+})();
 
 for(const[f,nom]of[['meiko','Meiko'],['selene','Sélène'],['aoi','Aoi'],['riku','Riku']]){
  const g=scene.getObjectByName(nom);
