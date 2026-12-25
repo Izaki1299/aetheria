@@ -11,17 +11,9 @@ if(!THREE.GLTFLoader)return;const loader=new THREE.GLTFLoader(),mixers=[];
    ============================================================================ */
 let envTexUE=null;
 function activerRenduUnreal(){
-  if(typeof renderer==='undefined'||!renderer||typeof scene==='undefined'||!scene)return;
-  if(THREE.ACESFilmicToneMapping!==undefined){
-    renderer.toneMapping=THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure=1.18;
-  }
-  if(THREE.sRGBEncoding!==undefined&&renderer.outputEncoding!==undefined){
-    renderer.outputEncoding=THREE.sRGBEncoding;
-  }else if(THREE.SRGBColorSpace!==undefined&&renderer.outputColorSpace!==undefined){
-    renderer.outputColorSpace=THREE.SRGBColorSpace;
-  }
-  renderer.shadowMap.enabled=true;
+  if(typeof R==='undefined'||!scene)return;
+  const renderer=R;
+  renderer.shadowMap.enabled=true;renderer.toneMappingExposure=1.05;
   if(THREE.PCFSoftShadowMap!==undefined)renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
   if(THREE.PMREMGenerator&&!envTexUE){
@@ -52,14 +44,14 @@ function activerRenduUnreal(){
   if(!scene.getObjectByName('UE_CinematicRig')){
     const rig=new THREE.Group();
     rig.name='UE_CinematicRig';
-    rig.add(new THREE.HemisphereLight(0xaecbff,0x2d3325,0.55));
-    const rimLight=new THREE.DirectionalLight(0x88b8ff,0.85);
+    rig.add(new THREE.HemisphereLight(0xaecbff,0x2d3325,0.25));
+    const rimLight=new THREE.DirectionalLight(0x88b8ff,0.4);
     rimLight.position.set(-18,14,-16);
     rig.add(rimLight);
     scene.add(rig);
     scene.traverse(l=>{
       if(l.isDirectionalLight&&l!==rimLight){
-        l.intensity=Math.max(l.intensity,1.55);
+        l.intensity=l.intensity;
         if(l.shadow){l.shadow.mapSize.width=2048;l.shadow.mapSize.height=2048;l.shadow.bias=-0.0004;l.shadow.normalBias=0.02;}
       }
     });
@@ -84,7 +76,7 @@ function sublimerMateriauxUE(racine,teinteHex){
     const mats=Array.isArray(n.material)?n.material:[n.material];
     const cloned=mats.map(orig=>{
       const m=tint?orig.clone():orig;
-      if(envTexUE&&!m.envMap){m.envMap=envTexUE;m.envMapIntensity=1.25;}
+      m.envMapIntensity=.45;
       if(m.isMeshStandardMaterial||m.isMeshPhysicalMaterial){
         if(m.roughness===undefined||m.roughness>0.85)m.roughness=0.52;
       }
@@ -248,9 +240,37 @@ function preparerPostureAssise(racine,os){
   return poses;
 }
 
+/* Jambes, position assise et couleurs, calculées sur la carte graphique (les modèles n'ont pas d'os de jambes) */
+const TEINTES_HEROS=[null,['#e0e7ff','#5468c8'],['#fde68a','#b03048'],['#f9a8d4','#7c3aed'],['#7dd3fc','#0f766e'],['#1f1b2e','#b91c1c'],['#fdba74','#166534'],['#f8fafc','#b8860b']];
+function habiller(w,o){
+  const u={uG:{value:0},uA:{value:0},uS:{value:0},uHair:{value:new THREE.Color()},uCloth:{value:new THREE.Color()},uMix:{value:new THREE.Vector2()}};
+  w.updateMatrixWorld(true);const inv=w.matrixWorld.clone().invert();
+  o.traverse(n=>{if(!n.isMesh)return;
+    const toC={value:inv.clone().multiply(n.matrixWorld)},frC={value:toC.value.clone().invert()};
+    const patch=m=>{m.onBeforeCompile=s=>{Object.assign(s.uniforms,u,{toC,frC});
+      s.vertexShader='uniform mat4 toC,frC;uniform float uG,uA,uS;varying vec3 vC;\nvec3 tourne(vec3 p,float a,float y0,float k){vec2 q=p.yz-vec2(y0,0.);float c=cos(a),s=sin(a);p.yz=mix(p.yz,vec2(q.x*c-q.y*s+y0,q.x*s+q.y*c),k);return p;}\n'+s.vertexShader.replace('#include <skinning_vertex>',`#include <skinning_vertex>
+      {vec3 p=(toC*vec4(transformed,1.)).xyz;vC=p;float side=p.x>0.?1.:-1.,sw=smoothstep(0.,.08,abs(p.x));
+      float jambe=1.-smoothstep(.97,1.23,p.y),bas=1.-smoothstep(.56,.72,p.y),ph=uG+(side>0.?0.:3.14159);
+      p=tourne(p,mix(uA*.85*max(0.,cos(ph))*sw,1.45,uS),.64,bas);
+      p=tourne(p,mix(-uA*.5*sin(ph)*sw,-1.45,uS),1.15,jambe);
+      p.x+=side*uS*.24*jambe;transformed=(frC*vec4(p,1.)).xyz;}`);
+      if(s.fragmentShader.includes('#include <map_fragment>'))s.fragmentShader='uniform vec3 uHair,uCloth;uniform vec2 uMix;varying vec3 vC;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      {vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.59,.11)),peau=step(.2,c.r)*step(c.g,c.r)*step(c.b,c.g);
+      float chev=max(smoothstep(2.1,2.2,vC.y),step(1.5,vC.y)*(1.-smoothstep(-.12,-.03,vC.z)));
+      diffuseColor.rgb=mix(c,uHair*(l*1.5+.06),uMix.x*chev);
+      diffuseColor.rgb=mix(diffuseColor.rgb,uCloth*(l*1.5+.05),uMix.y*(1.-step(1.5,vC.y))*(1.-peau));}`);
+    };m.needsUpdate=true;return m};
+    n.material=Array.isArray(n.material)?n.material.map(m=>patch(m.clone())):patch(n.material.clone());
+  });
+  w.userData.u=u;return u;
+}
+function teinter(u,t){u.uMix.value.set(t?.85:0,t?.6:0);if(t){u.uHair.value.set(t[0]);u.uCloth.value.set(t[1]);}}
+const cacheGLB={};
+function charger(url,ok){(cacheGLB[url]||(cacheGLB[url]=new Promise((r,x)=>loader.load(url,r,undefined,x)))).then(g=>ok(url.includes('meiko')?{scene:g.scene.clone(true),animations:g.animations}:g)).catch(e=>console.warn('Modèle 3D non chargé',url,e));}
+
 function poser(fichier,parent,pret,tailleCustom,teinteHex){
   const url='models/'+fichier+'.glb';
-  loader.load(url,gltf=>{
+  charger(url,gltf=>{
     let o=gltf.scene;
     if(fichier==='perso'){
       o.traverse(n=>{
@@ -294,6 +314,7 @@ function poser(fichier,parent,pret,tailleCustom,teinteHex){
 
     sublimerMateriauxUE(o,teinteHex);
 
+    habiller(w,o);
     const os=trouverOs(o);
     const mix=new THREE.AnimationMixer(o);
     const rawIdle=gltf.animations.find(x=>/idle|repos|stand|breath|hover/i.test(x.name))||gltf.animations[0];
@@ -309,7 +330,7 @@ function poser(fichier,parent,pret,tailleCustom,teinteHex){
     if(repos)repos.play();
     mixers.push(mix);
     pret(w,o,mix,repos,marche,posesAssis,os);
-  },undefined,()=>{});
+  });
 }
 
 let dragonObjActif=null;
@@ -350,23 +371,16 @@ poser('perso',hero,(w,o,mix,repos,marche,posesAssis,os)=>{
  const baseY=w.position.y;
 
  window._appliquerPostureAssise=function(){
-   let surDragon=modeAssisForce;
-   try{
-     if(typeof flying!=='undefined'&&flying)surDragon=true;
-     if(dragonObjActif&&dragonObjActif.visible)surDragon=true;
-     else if(dragonObjActif&&!dragonObjActif.visible){
-       surDragon=false;
-       modeAssisForce=false;
-     }
-   }catch(e){}
-   const surCheval=(typeof riding==='function'&&riding());
-   if(surDragon||surCheval){
-     w.position.y=surDragon?baseY-0.58:baseY-0.40;
-     for(let i=0;i<posesAssis.length;i++){
-       posesAssis[i].bone.quaternion.copy(posesAssis[i].q);
-     }
-   }
+   const d=dragonObjActif,sur=!!(d&&d.visible),cheval=typeof riding==='function'&&riding(),u=w.userData.u;
+   u.uS.value=sur||cheval?1:0;teinter(u,TEINTES_HEROS[look.skin%TEINTES_HEROS.length]);
+   if(sur&&d.userData.selle){hero.updateMatrixWorld(true);d.updateMatrixWorld(true);
+     const c=new THREE.Box3().setFromObject(d.userData.selle).getCenter(new THREE.Vector3());hero.worldToLocal(c);
+     w.position.set(c.x,c.y-1.05,c.z);}
+   else{w.position.x=w.position.z=0;if(cheval)w.position.y=baseY-.4;}
  };
+ window.photoHeros=(k,render)=>{const p=w.parent,pos=w.position.clone(),vis=w.visible,u=w.userData.u,s=u.uS.value,a=u.uA.value;
+   teinter(u,TEINTES_HEROS[k%TEINTES_HEROS.length]);u.uS.value=u.uA.value=0;w.position.set(0,0,0);w.visible=true;
+   const url=render(w);p.add(w);w.position.copy(pos);w.visible=vis;u.uS.value=s;u.uA.value=a;return url;};
 
  (function suivre(){
    requestAnimationFrame(suivre);
@@ -392,9 +406,10 @@ poser('perso',hero,(w,o,mix,repos,marche,posesAssis,os)=>{
      if(repos&&!repos.isRunning())repos.play();
      courant=repos;
    }else{
+     const u=w.userData.u;u.uA.value+=((bouge?1:0)-u.uA.value)*Math.min(1,dt*10);
      if(bouge){
-       phasePas+=dt*15.7;
-       w.position.y=baseY+Math.abs(Math.sin(phasePas))*0.045;
+       phasePas+=dt*11;u.uG.value=phasePas;
+       w.position.y=baseY+Math.abs(Math.cos(phasePas))*0.05;
      }else{
        phasePas=0;
        w.position.y=baseY;
@@ -458,6 +473,7 @@ function trouverGroupeDragon(){
   anciensMeshes.forEach(n=>{n.visible=false;});
 
   poser('dragon',dObj,(w,o,mix,repos,vol)=>{
+    o.traverse(n=>{if(n.isMesh&&[].concat(n.material).some(m=>/saddle/i.test(m.name)))dObj.userData.selle=n;});
     anciensMeshes.forEach(n=>{n.visible=false;});
     w.position.set(0,-0.95,0);
     let courant=repos,av=dObj.position.clone();
@@ -497,27 +513,32 @@ let indexTeinte=0;
 function remplacerPNJExact(g,avecAnimationMarche){
   if(!g||!g.isObject3D||pnjRemplaces.has(g)||g===hero)return;
   pnjRemplaces.add(g);
-  const teinte=TEINTES_VILLAGEOISES[indexTeinte%TEINTES_VILLAGEOISES.length];
-  indexTeinte++;
-
+  const i=indexTeinte++;
+  const CH=['#f5d76e','#1b1724','#8b4a24','#c0392b','#f4f4fb','#3b82f6','#10b981','#a855f7','#ec4899','#f97316','#6b7280','#5b3a29','#14b8a6'];
+  const VE=['#9a1426','#1d4ed8','#15803d','#7c2d92','#b45309','#0f766e','#be185d','#334155','#ca8a04','#e2e8f0','#7f1d1d'];
   const anciens=[];
   g.traverse(n=>{if(n.isMesh)anciens.push(n);});
   poser('meiko',g,(w)=>{
     anciens.forEach(n=>{n.visible=false;});
+    const u=w.userData.u;teinter(u,[CH[i%CH.length],VE[(i*7)%VE.length]]);
+    w.scale.setScalar(.88+((i*37)%23)/100);
     if(!avecAnimationMarche)return;
-    let av=g.position.clone(),phase=Math.random()*6.28;
+    let av=g.position.clone(),phase=Math.random()*6.28,t0=performance.now();
     const baseY=w.position.y;
     (function suivrePNJ(){
       requestAnimationFrame(suivrePNJ);
+      const now=performance.now(),dt=Math.min(.05,(now-t0)/1000);t0=now;
       if(!g.parent)return;
-      const bouge=Math.hypot(g.position.x-av.x,g.position.z-av.z)>.01;
+      w.visible=g.position.distanceTo(hero.position)<90;
+      const bouge=Math.hypot(g.position.x-av.x,g.position.z-av.z)>.004;
       av.copy(g.position);
-      phase+=bouge?0.18:0.04;
-      w.position.y=baseY+(bouge?Math.abs(Math.sin(phase))*0.06:Math.sin(phase)*0.015);
-      w.rotation.z=bouge?Math.sin(phase)*0.035:0;
+      u.uA.value+=((bouge?.8:0)-u.uA.value)*Math.min(1,dt*8);
+      phase+=dt*(bouge?8:2);u.uG.value=phase;
+      w.position.y=baseY+(bouge?Math.abs(Math.cos(phase))*.04:0);
     })();
-  },2.45,teinte);
+  },2.45);
 }
+window.remplacerPNJ=remplacerPNJExact;
 
 function scannerVillageoisEtQuetes(){
   supprimerLes4AnciensPNJ();
