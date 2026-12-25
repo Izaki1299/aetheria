@@ -5,7 +5,17 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
-const ADMIN_PASS = (process.env.ADMIN_PASS || 'AETHERIA-CHEF-2026').trim();
+const ADMIN_PASS = (process.env.ADMIN_PASS || crypto.randomBytes(9).toString('base64url')).trim();
+if (!process.env.ADMIN_PASS) console.log('Mot de passe Chef (nouveau à chaque démarrage) : ' + ADMIN_PASS);
+const essais = new Map(); // anti force brute : 5 échecs par IP toutes les 10 min
+function passOk(p, ip) {
+  const e = essais.get(ip) || { n: 0, t: Date.now() };
+  if (Date.now() - e.t > 600000) { e.n = 0; e.t = Date.now(); }
+  if (e.n >= 5) return false;
+  const h = (x) => crypto.createHash('sha256').update(x).digest();
+  if (crypto.timingSafeEqual(h(p), h(ADMIN_PASS))) return true;
+  e.n++; essais.set(ip, e); return false;
+}
 
 const SEC = {
   MAX_MSG_BYTES: 8192,
@@ -30,6 +40,7 @@ const FICHIERS = {
   '/chateau.js': 'chateau.js',
   '/volcan.js': 'volcan.js',
   '/modele.js': 'modele.js',
+  '/monde.js': 'monde.js',
   '/models.js': 'models.js',
   '/models/perso.glb': 'models/perso.glb',
   '/models/dragon.glb': 'models/dragon.glb',
@@ -402,7 +413,7 @@ server.on('upgrade', (req, socket) => {
 
         if (m.t === 'admin_auth') {
           const passRecu = typeof m.pass === 'string' ? m.pass.trim() : '';
-          if (passRecu && passRecu === ADMIN_PASS) {
+          if (passRecu && passOk(passRecu, ip)) {
             client.isAdmin = true;
             wsSend(socket, JSON.stringify({
               t: 'admin_ok',
@@ -420,7 +431,7 @@ server.on('upgrade', (req, socket) => {
         if (m.t === 'admin_cmd') {
           if (!client.isAdmin) {
             const passFallback = typeof m.pass === 'string' ? m.pass.trim() : '';
-            if (passFallback && passFallback === ADMIN_PASS) {
+            if (passFallback && passOk(passFallback, ip)) {
               client.isAdmin = true;
             } else {
               wsSend(socket, JSON.stringify({ t: 'admin_reauth' }));
