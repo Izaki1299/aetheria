@@ -31,12 +31,13 @@ for(const q of ZONES)for(const t of[.14,.3,.46]){const x=q.x*t,z=q.z*t,y=H(x,z);
 /* lucioles autour de l'héroïne */
 const pos=new Float32Array(1200).map((_,i)=>i%3===1?Math.random()*14:(Math.random()-.5)*70),pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pos,3));
 const motes=new THREE.Points(pg,new THREE.PointsMaterial({color:0xffe6a0,size:.22,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));motes.frustumCulled=false;scene.add(motes);
-/* reflets d'environnement (PBR) */
-const pm=new THREE.PMREMGenerator(R),envS=new THREE.Scene();envS.add(new THREE.Mesh(new THREE.SphereGeometry(50,24,12),new THREE.ShaderMaterial({uniforms:U,side:THREE.BackSide,
-  vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'uniform vec3 top,hor;varying vec3 d;void main(){float h=normalize(d).y;gl_FragColor=vec4(h>0.?mix(hor,top,h):hor*.35,1.);}'})));
-let env;const relight=()=>{if(env)env.dispose();env=pm.fromScene(envS);scene.environment=env.texture;hemi.intensity*=.6;scene.traverse(o=>{if(o.material&&o.material.isMeshStandardMaterial)o.material.envMapIntensity=.4})};
-const baseSky=setSky;setSky=i=>{baseSky(i);relight()};setSky(look.sky);
+/* Eclairage d'environnement desactive : sur certains mobiles, le PMREM
+   genere depuis le ciel amplifie trop les materiaux PBR et decolore le terrain.
+   L'eclairage direct reste actif. */
+scene.environment=null;
+const baseSky=setSky;
+setSky=i=>{baseSky(i);scene.environment=null};
+setSky(look.sky);
 /* rayons du soleil (mode « Élevés ») */
 const rays=new THREE.ShaderPass({uniforms:{tDiffuse:{value:null},sp:{value:new THREE.Vector2()},k:{value:0}},vertexShader:THREE.CopyShader.vertexShader,
   fragmentShader:'uniform sampler2D tDiffuse;uniform vec2 sp;uniform float k;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb,s=vec3(0.);vec2 u=vUv,d=(sp-vUv)/32.;float w=1.;for(int i=0;i<32;i++){u+=d;vec3 t=texture2D(tDiffuse,u).rgb;s+=t*smoothstep(.7,1.,dot(t,vec3(.33)))*w;w*=.94;}gl_FragColor=vec4(c+s*k*.07,1.);}'});
