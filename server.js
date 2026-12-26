@@ -8,13 +8,16 @@ const PUBLIC = path.join(__dirname, 'public');
 const ADMIN_PASS = (process.env.ADMIN_PASS || crypto.randomBytes(9).toString('base64url')).trim();
 if (!process.env.ADMIN_PASS) console.log('Mot de passe Chef (nouveau à chaque démarrage) : ' + ADMIN_PASS);
 const essais = new Map(); // anti force brute : 5 échecs par IP toutes les 10 min
+let echecs = 0, depuis = Date.now(); // plafond global : l'adresse IP annoncée peut être falsifiée
 function passOk(p, ip) {
+  if (Date.now() - depuis > 600000) { echecs = 0; depuis = Date.now(); }
+  if (echecs >= 30) return false;
   const e = essais.get(ip) || { n: 0, t: Date.now() };
   if (Date.now() - e.t > 600000) { e.n = 0; e.t = Date.now(); }
   if (e.n >= 5) return false;
   const h = (x) => crypto.createHash('sha256').update(x).digest();
   if (crypto.timingSafeEqual(h(p), h(ADMIN_PASS))) return true;
-  e.n++; essais.set(ip, e); return false;
+  e.n++; echecs++; essais.set(ip, e); return false;
 }
 
 const SEC = {
@@ -35,12 +38,14 @@ const FICHIERS = {
   '/world.js': 'world.js',
   '/talk.js': 'talk.js',
   '/story.js': 'story.js',
+  '/decor.js': 'decor.js',
   '/menu.js': 'menu.js',
   '/net.js': 'net.js',
   '/chateau.js': 'chateau.js',
   '/volcan.js': 'volcan.js',
   '/modele.js': 'modele.js',
   '/monde.js': 'monde.js',
+  '/pnj.js': 'pnj.js',
   '/models.js': 'models.js',
   '/models/perso.glb': 'models/perso.glb',
   '/models/dragon.glb': 'models/dragon.glb',
