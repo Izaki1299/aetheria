@@ -49,6 +49,8 @@ const FICHIERS = {
   '/vroid.js': 'vroid.js',
   '/ville.js': 'ville.js',
   '/resto.js': 'resto.js',
+  '/romance.js': 'romance.js',
+  '/difficulte.js': 'difficulte.js',
   '/models/shop.glb': 'models/shop.glb',
   '/models/izakaya/counter.glb': 'models/izakaya/counter.glb',
   '/models/izakaya/tile.glb': 'models/izakaya/tile.glb',
