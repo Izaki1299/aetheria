@@ -87,7 +87,10 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
-  '.svg': 'image/svg+xml'
+  '.svg': 'image/svg+xml',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav'
 };
 
 const ipHttpHits = new Map();
@@ -195,7 +198,7 @@ const server = http.createServer((req, res) => {
   }
 
   const urlPath = (req.url || '/').split('?')[0];
-  const rel = FICHIERS[urlPath];
+  const rel = FICHIERS[urlPath] || (/^\/voix\/[a-z0-9_-]+\.(mp3|ogg|wav)$/.test(urlPath) ? urlPath.slice(1) : null);
   if (!rel) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Introuvable');
