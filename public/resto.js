@@ -5,7 +5,12 @@ const charger=u=>new Promise((ok,ko)=>new THREE.GLTFLoader().load(u,ok,undefined
 const el=(t,css,par,txt)=>{const e=document.createElement(t);e.style.cssText=css;if(txt)e.textContent=txt;(par||document.body).appendChild(e);return e};
 const BTN='font:inherit;margin:4px;padding:8px 14px;border-radius:10px;border:2px solid #ffd27f;background:#2b2450;color:#fff;cursor:pointer';
 const BOITE='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(560px,92%);background:#171330ee;color:#fff;border:2px solid #ffd27f;border-radius:14px;padding:10px;text-align:center;z-index:';
-const dire=t=>{try{const v=new SpeechSynthesisUtterance(t);v.lang='fr-FR';v.pitch=1.35;speechSynthesis.cancel();speechSynthesis.speak(v)}catch(e){}};
+/* voix enregistrées : public/voix/<nom>.mp3, .ogg ou .wav ; sinon voix du navigateur */
+const NOMS={'Irasshaimase ! Bienvenue !':'bienvenue','Suivez-moi, voici votre place.':'place','Tout de suite !':'toutdesuite','Miam !':'miam','Que désirez-vous manger ?':'commande','Bonjour ! Que voulez-vous manger ?':'stand'};
+let voix=null;
+const synthese=t=>{try{const v=new SpeechSynthesisUtterance(t);v.lang='fr-FR';v.pitch=1.35;speechSynthesis.speak(v)}catch(e){}};
+const dire=t=>{try{speechSynthesis.cancel()}catch(e){}if(voix)voix.pause();voix=null;const n=NOMS[t];if(!n)return synthese(t);
+  const essayer=[...['mp3','ogg','wav']],suivant=()=>{const x=essayer.shift();if(!x)return synthese(t);const a=voix=new Audio('voix/'+n+'.'+x);a.play().catch(()=>{if(voix===a)suivant()})};suivant()};
 function panneau(b,texte,choix){b.textContent='';el('p','margin:4px 0',b,texte);choix.forEach(([n,f])=>el('button',BTN,b,n).onclick=f);b.hidden=false}
 /* ---------- sac de nourriture ---------- */
 const PV={Takoyaki:20,Taiyaki:15,Yakitori:25,Okonomiyaki:35,Dango:15,'Ramen tonkotsu':50,Sushis:35,Gyoza:30,Tempura:35,'Matcha et dango':25};
@@ -92,12 +97,12 @@ async function entrer(apres){
   if(actif)return;actif=true;const jouait=playing;playing=false;
   let S;try{S=salle||(salle=await construire())}catch(e){console.warn('restaurant',e);actif=false;playing=jouait;return}
   S.ui.hidden=false;S.heroine.visible=false;let t0=performance.now(),plan=-1,fini=false,bol=null,raf=0;
-  const sortir=()=>{cancelAnimationFrame(raf);S.ui.hidden=true;if(bol)S.s.remove(bol);bol=null;speechSynthesis?.cancel();playing=jouait;apres?.();setTimeout(()=>actif=false,100)};
+  const sortir=()=>{cancelAnimationFrame(raf);S.ui.hidden=true;if(bol)S.s.remove(bol);bol=null;speechSynthesis?.cancel();if(voix)voix.pause();voix=null;playing=jouait;apres?.();setTimeout(()=>actif=false,100)};
   S.titre.textContent='';
   const retirer=()=>{if(bol){S.s.remove(bol);bol=null}};
-  const commander=()=>panneau(S.bulle,'Serveuse : « Que désirez-vous manger ? »',PLATS.map(p=>[ICO[p]+' '+p,()=>{retirer();bol=S.servir(p);ajouter(p);dire('Tout de suite !');
+  const commander=()=>(dire('Que désirez-vous manger ?'),panneau(S.bulle,'Serveuse : « Que désirez-vous manger ? »',PLATS.map(p=>[ICO[p]+' '+p,()=>{retirer();bol=S.servir(p);ajouter(p);dire('Tout de suite !');
     const suite=[['Commander autre chose',commander],['Quitter le restaurant',sortir]];
-    panneau(S.bulle,'« Voici votre '+p.toLowerCase()+'. Bon appétit ! » (ajouté au sac)',[['Manger maintenant (+'+PV[p]+' PV)',()=>{manger(p);retirer();panneau(S.bulle,'Miam ! PV '+Math.ceil(hp)+' / '+maxHp(),suite)}],['Garder pour plus tard',()=>{retirer();commander()}],...suite])}]).concat([['Quitter',sortir]]));
+    panneau(S.bulle,'« Voici votre '+p.toLowerCase()+'. Bon appétit ! » (ajouté au sac)',[['Manger maintenant (+'+PV[p]+' PV)',()=>{manger(p);retirer();panneau(S.bulle,'Miam ! PV '+Math.ceil(hp)+' / '+maxHp(),suite)}],['Garder pour plus tard',()=>{retirer();commander()}],...suite])}]).concat([['Quitter',sortir]])));
   const placer=()=>{fini=true;S.titre.textContent='';panneau(S.bulle,'Serveuse : « Suivez-moi, voici votre place. »',[['S’asseoir',()=>{S.heroine.visible=true;commander()}],['Quitter',sortir]]);dire('Suivez-moi, voici votre place.')};
   panneau(S.bulle,'',[['Passer la scène',()=>{t0-=3e4}]]);
   let avant=performance.now();
@@ -135,4 +140,4 @@ setTimeout(async()=>{
     if(ou==='shop'){dire('Bonjour ! Que voulez-vous manger ?');panneau(bulle,'Vendeuse : « Bonjour ! Que voulez-vous manger ? »',STREET.map(p=>[ICO[p]+' '+p,()=>{ajouter(p);panneau(bulle,'« Un '+p.toLowerCase()+', tout chaud ! » (ajouté au sac)',[['Manger maintenant',()=>{manger(p);bulle.hidden=true}],['Garder',()=>bulle.hidden=true]])}]))}},300);
 },9000);
 })();
-document.getElementById('mm')?.insertAdjacentHTML('beforeend','<small style="position:relative;z-index:2;opacity:.6;font-size:10px">« Japanese Restaurant » par annzep (CC BY 4.0) · Izakaya Asset Pack par YumeForge (yumeforge.itch.io)</small>');
+document.getElementById('mm')?.insertAdjacentHTML('beforeend','<small style="position:relative;z-index:2;opacity:.6;font-size:10px">« Japanese Restaurant » par annzep (CC BY 4.0) · Izakaya Asset Pack par YumeForge (yumeforge.itch.io) · Voix : あみたろの声素材工房 (https://amitaro.net/)</small>');
