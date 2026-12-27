@@ -70,7 +70,7 @@ const toLocal=(q,x,z)=>{const dx=x-q.x,dz=z-q.z,c=Math.cos(q.rot),s=Math.sin(q.r
 const toWorld=(q,x,z)=>{const c=Math.cos(q.rot),s=Math.sin(q.rot);return[q.x+x*c+z*s,q.z-x*s+z*c]};
 const houseAt=(x,z)=>houses.find(q=>{if(Math.abs(x-q.x)>8||Math.abs(z-q.z)>8)return false;const[a,b]=toLocal(q,x,z);return Math.abs(a)<q.W/2&&Math.abs(b)<q.D/2});
 function inHouse(x,z){return!!houseAt(x,z)}
-[[-22,38,1.57],[-27,58,1.57],[-18,79,2.5],[16,81,-2.5],[29,60,-1.57],[23,38,-1.57]].forEach((v,i)=>buildHouse(...v,i));
+[[-22,38,1.57],[-27,58,1.57],[-18,79,2.5],[16,81,-2.5],[29,60,-1.57],[23,38,-1.57]].forEach(v=>(window.village=window.village||[]).push(v)); /* remplacées par les modèles japonais (ville.js) */
 gx=1e9;
 function houseTick(){const p=hero.position,inside=houseAt(p.x,p.z);
   for(const q of houses){const near=Math.hypot(q.x-p.x,q.z-p.z)<45;q.roof.visible=q!==inside;q.light.intensity=near?(q===inside?1.3:.6):0;

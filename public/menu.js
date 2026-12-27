@@ -34,3 +34,6 @@ const images=()=>{for(const card of $('list').querySelectorAll('.card')){if(card
  const i=new Image();i.className='shot';i.alt=n;i.src=w?(cache[n]||=photo(w.m)):window.photoHeros?(cache[n]||=tenue(k)):tenue(k);card.prepend(i)}};new MutationObserver(images).observe($('list'),{childList:true,subtree:true});
 /* le modèle 3D peut arriver après l'ouverture de la boutique : on refait alors les images des tenues */
 window.rafraichirImages=()=>{for(const i of $('list').querySelectorAll('.shot'))if(SKINS.some(x=>x.n===i.alt))i.remove();images()};})();
+
+/* crédit obligatoire de la licence CC BY 4.0 */
+document.getElementById('mm')?.insertAdjacentHTML('beforeend','<small style="position:relative;z-index:2;opacity:.6;font-size:11px">Dragon : « Chinese dragon » par MAXDESIGN-3D, CC BY 4.0 (sketchfab.com/MAXDESIGN), textures réduites</small>');

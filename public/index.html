@@ -119,10 +119,7 @@ scene.fog=new THREE.FogExp2(0xbcd3ea,.0028);
 const cam=new THREE.PerspectiveCamera(58,1,.3,3000);
 const R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-// Gestion colorimetrique explicite et exposition moderee pour limiter le voile blanc.
-R.outputEncoding=THREE.sRGBEncoding;
 R.toneMapping=THREE.ACESFilmicToneMapping;
-R.toneMappingExposure=.78;
 $('game').prepend(R.domElement);
 const hemi=new THREE.HemisphereLight(0xcfe4ff,0x4d5a38,.7);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0d8,1.6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.05;
@@ -145,12 +142,37 @@ const ZONES=[{id:'neige',n:'Pics enneigés',x:-500,z:-500,c:0x9fe8ff,arr:[0,150]
   {id:'foret',n:'Forêt enchantée',x:-500,z:500,c:0x6dff8a,arr:[0,-130]},{id:'volcan',n:'Volcan de braise',x:500,z:500,c:0xff6a30,arr:[0,-175]}];
 const zw=(q,x,z)=>1-smooth(230,330,Math.hypot(x-q.x,z-q.z));
 const zoneAt=(x,z)=>ZONES.find(q=>zw(q,x,z)>.5);
+/* volcan : cône, cratère et lits creusés pour les coulées de lave */
+const VOL={x:500,z:500,R:205,H:122,rim:40,lake:76};
+const coneAt=d=>Math.pow(Math.max(0,1-Math.max(d,VOL.rim)/VOL.R),1.75)*VOL.H;
+const FLOWS=[[-1.17,190,5.5,13],[-2.08,212,4.6,11],[-.15,198,6.5,15],[.78,172,4.2,9],[1.75,204,6,14],[2.65,184,4.6,10],[-2.85,220,5.2,12]].map(([a,len,w,pool],i)=>({a,len,w,pool,i}));
+const flowAng=(f,r)=>f.a+(Math.sin(r*.034+f.i*2.1)*.2+Math.sin(r*.081+f.i)*.07)*clamp((r-34)/50,0,1);
+const flowW=(f,r)=>f.w*(.6+.65*clamp((r-36)/(f.len-36),0,1));
+for(const f of FLOWS){const a=flowAng(f,f.len);f.px=VOL.x+Math.cos(a)*f.len;f.pz=VOL.z+Math.sin(a)*f.len;f.lev=5+coneAt(f.len)-3.8}
+const angGap=(a,b)=>{const d=a-b;return d-6.283185*Math.round(d/6.283185)};
+function volcanoH(x,z,d){
+  const a=Math.atan2(z-VOL.z,x-VOL.x),ca=Math.cos(a),sa=Math.sin(a),cone=coneAt(d),slopeK=smooth(VOL.rim,VOL.rim+40,d);
+  let t=5+(fbm(x*.02,z*.02)-.5)*9*(1-.5*cone/VOL.H)+cone*(1+(noise(ca*11+3+d*.012,sa*11+d*.012)-.5)*.22*slopeK)+(noise(x*.09,z*.09)-.5)*3*slopeK;
+  t+=(noise(ca*5+9,sa*5)-.5)*14*Math.max(0,1-Math.abs(d-VOL.rim)/16);
+  t-=(1-smooth(VOL.rim-16,VOL.rim,d))*20;
+  if(d<262){
+    for(const f of FLOWS){const pd=Math.hypot(x-f.px,z-f.pz);if(pd<f.pool*2){
+      t+=(f.lev+2.8-t)*Math.max(0,1-Math.abs(pd-f.pool*1.4)/(f.pool*.6));t+=(f.lev-t)*(1-smooth(f.pool,f.pool*1.22,pd))}}
+    if(d>VOL.rim-14)for(const f of FLOWS){if(d>f.len+4)continue;const perp=Math.abs(angGap(a,flowAng(f,d)))*d,w=flowW(f,d);if(perp>w*3)continue;
+      const end=1-smooth(f.len-4,f.len+4,d),bed=Math.min(5+coneAt(d)-3.4,VOL.lake-1.4);
+      t+=(bed-t)*(1-smooth(w,w*1.65,perp))*end*smooth(VOL.rim-14,VOL.rim-7,d);
+      t+=1.7*Math.max(0,1-Math.abs(perp-w*2)/(w*.8))*end*smooth(VOL.rim+14,VOL.rim+40,d)}}
+  return t}
+/* distance (m) au bord de lave le plus proche ; négative : on est dans la lave */
+function lavaDist(x,z){const d=Math.hypot(x-VOL.x,z-VOL.z);if(d>290)return 99;let m=d-33;const a=Math.atan2(z-VOL.z,x-VOL.x);
+  for(const f of FLOWS){if(d>VOL.rim-12&&d<f.len)m=Math.min(m,Math.abs(angGap(a,flowAng(f,d)))*d-flowW(f,d)*1.02);m=Math.min(m,Math.hypot(x-f.px,z-f.pz)-f.pool)}
+  return m}
 function H(x,z){let h=baseH(x,z);
   for(const q of ZONES){const w=zw(q,x,z);if(!w)continue;const d=Math.hypot(x-q.x,z-q.z);let t;
     if(q.id==='neige')t=12+(fbm(x*.012,z*.012)-.4)*26+smooth(165,235,d)*(1-smooth(270,330,d))*70*fbm(x*.02,z*.02);
     else if(q.id==='lac')t=-13+smooth(110,200,d)*17+(noise(x*.03,z*.03)-.5)*3+Math.max(0,1-Math.hypot(x-q.x-35,z-q.z+20)/42)*22;
     else if(q.id==='foret')t=4+(fbm(x*.014,z*.014)-.5)*16;
-    else{const c=Math.max(0,1-Math.max(d,32)/140);t=5+(fbm(x*.02,z*.02)-.5)*9+Math.pow(c,1.6)*85-smooth(0,1,(32-d)/12)*18}
+    else t=volcanoH(x,z,d);
     h+=(t-h)*w}
   const wa=1-smooth(75,130,Math.hypot(x,z+640));if(wa)h+=(5-h)*wa;
   const wv=1-smooth(46,72,Math.hypot(x,z-60));if(wv)h+=(1-h)*wv;
@@ -163,7 +185,7 @@ function baseH(x,z){const d=Math.hypot(x,z);
 
 /* sol découpé en tuiles */
 const TILE=250,tiles=[],C=h=>new THREE.Color(h);
-const SAND=C(0xc9b58a),ASH=C(0x5a4a48),BASALT=C(0x332a2c),MOSS=C(0x1f5a44),LUSH=C(0x4d8a3c),ICE=C(0xdbe8f6),GRASS=C(0x4f7a32),DRY=C(0x8a8a45),ROCK=C(0x6e6a63),SNOW=C(0xeef3f8),tmp=new THREE.Color();
+const SAND=C(0xc9b58a),ASH=C(0x5a4a48),BASALT=C(0x332a2c),MOSS=C(0x1f5a44),LUSH=C(0x4d8a3c),ICE=C(0xdbe8f6),GRASS=C(0x4f7a32),DRY=C(0x8a8a45),ROCK=C(0x6e6a63),SNOW=C(0xeef3f8),CHAR=C(0x1a1214),SCORCH=C(0x6a1c08),SULFUR=C(0x9a7a30),tmp=new THREE.Color();
 const grainC=document.createElement('canvas');grainC.width=grainC.height=256;
 {const c=grainC.getContext('2d');c.fillStyle='#d4d4d4';c.fillRect(0,0,256,256);for(let i=0;i<5000;i++){const v=150+hash(i,1)*105|0;c.fillStyle=`rgba(${v},${v},${v},.7)`;c.beginPath();c.ellipse(hash(i,2)*256,hash(i,3)*256,.6+hash(i,4)*2.6,.5+hash(i,5)*1.8,hash(i,6)*6,0,7);c.fill()}}
 const grain=new THREE.CanvasTexture(grainC);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(48,48);grain.anisotropy=8;
@@ -178,11 +200,19 @@ function colorAt(x,z,y){
     if(q.id==='neige')tmp.lerp(ICE,w*(1-smooth(.75,1.4,slope)));
     else if(q.id==='lac')tmp.lerp(y<SEA+2?SAND:LUSH,w*(1-smooth(.7,1.2,slope)));
     else if(q.id==='foret')tmp.lerp(MOSS,w*.85);
-    else tmp.lerp(noise(x*.06,z*.06)>.55?BASALT:ASH,w)}
+    else{tmp.lerp(noise(x*.06,z*.06)>.55?BASALT:ASH,w);const ld=lavaDist(x,z);
+      tmp.lerp(CHAR,(1-smooth(2,16,ld))*.85);tmp.lerp(SCORCH,(1-smooth(0,4.5,ld))*.8);
+      tmp.lerp(SULFUR,smooth(.66,.82,noise(x*.11+4,z*.11))*.35*smooth(8,20,ld))}}
   return tmp.offsetHSL(0,0,(noise(x*.6,z*.6)-.5)*.07).convertSRGBToLinear();
 }
+const segFor=(tx,tz)=>tx>=250&&tx<750&&tz>=250&&tz<750?128:56;
+/* hauteur exacte de la surface affichée, pour poser la lave dessus */
+function meshH(x,z){const tx=Math.floor((x+SIZE/2)/TILE)*TILE-SIZE/2,tz=Math.floor((z+SIZE/2)/TILE)*TILE-SIZE/2,c=TILE/segFor(tx,tz);
+  let u=(x-tx)/c,v=(z-tz)/c;const i=Math.floor(u),j=Math.floor(v),x0=tx+i*c,z0=tz+j*c;u-=i;v-=j;
+  if(u+v<=1){const a=H(x0,z0);return a+(H(x0+c,z0)-a)*u+(H(x0,z0+c)-a)*v}
+  const b=H(x0+c,z0+c);return b+(H(x0,z0+c)-b)*(1-u)+(H(x0+c,z0)-b)*(1-v)}
 for(let tx=-SIZE/2;tx<SIZE/2;tx+=TILE)for(let tz=-SIZE/2;tz<SIZE/2;tz+=TILE){
-  const g=new THREE.PlaneGeometry(TILE,TILE,56,56).rotateX(-Math.PI/2).translate(tx+TILE/2,0,tz+TILE/2);
+  const sg=segFor(tx,tz),g=new THREE.PlaneGeometry(TILE,TILE,sg,sg).rotateX(-Math.PI/2).translate(tx+TILE/2,0,tz+TILE/2);
   const a=g.attributes.position,cols=[];
   for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i),y=H(x,z);a.setY(i,y);const c=colorAt(x,z,y);cols.push(c.r,c.g,c.b)}
   g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));g.computeVertexNormals();
@@ -266,13 +296,13 @@ function put(k,x,z,y,s,col){dummy.position.set(x,y,z);dummy.scale.setScalar(s);d
   bins[tileOf(x,z)][k].push([dummy.matrix.clone(),col])}
 const nearArrival=(x,z)=>[[-485,-395],[520,-292],[-482,335],[482,378]].some(([a,b])=>Math.hypot(x-a,z-b)<30)||Math.hypot(x,z+640)<105||Math.hypot(x,z-58)<44||Math.abs(x)<8&&z>0&&z<90||ZONES.some(q=>Math.hypot(x-q.x-q.arr[0],z-q.z-q.arr[1])<18);
 function tree(x,z){if(nearArrival(x,z))return;const q=zoneAt(x,z),y=H(x,z)-.2;if(y<SEA+1.2||y>45)return;let s=.7+rnd()*.8;const i=rnd()*97|0;
-  if(q&&q.id==='volcan'){if(rnd()<.35&&Math.hypot(x-q.x,z-q.z)>80)put(4,x,z,y,s);return}
+  if(q&&q.id==='volcan'){if(rnd()<.35&&Math.hypot(x-q.x,z-q.z)>80&&lavaDist(x,z)>7)put(4,x,z,y,s);return}
   if(q&&q.id==='neige'){put(0,x,z,y,s);put(1,x,z,y,s,i%2?0xdfeefa:0x8fb4b8);return}
   if(q&&q.id==='foret'){s=1.4+rnd()*1.7;put(0,x,z,y,s);put(i%4?2:1,x,z,y,s,[0x1f6b52,0x2f8a5a,0x3a6f86,0x6a4f9a][i%4]);return}
   const pine=y>12||noise(x*.007,z*.007+50)>.5;put(0,x,z,y,s);put(pine?1:2,x,z,y,s,pine?PINE[i%3]:OAK[i%31==0?3:i%3])}
 for(let i=0;i<20000;i++){const[x,z]=spot(22);if(noise(x*.012+3,z*.012)<.42&&rnd()>.14)continue;tree(x,z)}
 for(let i=0;i<2600;i++){const q=ZONES[2],a=rnd()*6.28,r=Math.sqrt(rnd())*240;tree(q.x+Math.cos(a)*r,q.z+Math.sin(a)*r)}
-for(let i=0;i<1600;i++){const[x,z]=spot(16),q=zoneAt(x,z);if(!nearArrival(x,z))put(3,x,z,H(x,z),.3+rnd()*rnd()*2.6,q&&q.id==='volcan'?0x241e20:q&&q.id==='neige'?0xaab8c8:STONE[i%2])}
+for(let i=0;i<1600;i++){const[x,z]=spot(16),q=zoneAt(x,z);if(!nearArrival(x,z)&&lavaDist(x,z)>3)put(3,x,z,H(x,z),.3+rnd()*rnd()*2.6,q&&q.id==='volcan'?0x241e20:q&&q.id==='neige'?0xaab8c8:STONE[i%2])}
 const around=(q,n,max,fn)=>{for(let i=0;i<n;i++){const a=rnd()*6.28,r=14+Math.sqrt(rnd())*max,x=q.x+Math.cos(a)*r,z=q.z+Math.sin(a)*r,y=H(x,z);if(y>SEA+.6&&!nearArrival(x,z))fn(x,z,y,i)}};
 around(ZONES[2],650,230,(x,z,y,i)=>put(5,x,z,y-.1,.5+rnd()*rnd()*3,[0x40ffd0,0xb070ff,0xff70c0][i%3]));
 around(ZONES[0],260,230,(x,z,y)=>put(6,x,z,y-.4,.5+rnd()*rnd()*2.5));
@@ -285,12 +315,6 @@ tiles.forEach((t,i)=>kinds.forEach(([g,m,cut],k)=>{const list=bins[i][k];if(!lis
   list.forEach(([mx,col],n)=>{im.setMatrixAt(n,mx);if(col!==undefined)im.setColorAt(n,C(col).convertSRGBToLinear())});
   scene.add(im);t.objs.push(im);if(k>=7){im.castShadow=false;im.userData.near=1}
   if(LOD[k]){const far=new THREE.InstancedMesh(LOD[k].clone(),m,list.length);far.geometry.boundingSphere=geo.boundingSphere;far.instanceMatrix=im.instanceMatrix;far.instanceColor=im.instanceColor;far.receiveShadow=true;far.visible=false;scene.add(far);im.userData.near=1;far.userData.far=1;t.objs.push(far)}}));
-
-/* lave du volcan */
-const lavaC=document.createElement('canvas');lavaC.width=lavaC.height=256;
-{const c=lavaC.getContext('2d');c.fillStyle='#e0480c';c.fillRect(0,0,256,256);for(let i=0;i<260;i++){c.fillStyle=['#ffd040','#ff8a10','#7a1c08','#2a0c08'][i%4];c.beginPath();c.ellipse(hash(i,41)*256,hash(i,42)*256,4+hash(i,43)*20,3+hash(i,44)*9,hash(i,45)*6,0,7);c.fill()}}
-const lavaT=new THREE.CanvasTexture(lavaC);lavaT.wrapS=lavaT.wrapT=THREE.RepeatWrapping;
-const lavaM=new THREE.MeshBasicMaterial({map:lavaT}),lavaPools=[];
 
 /* herbe animée autour de l'héroïne, régénérée par petites tranches */
 const GRID=130,STEP=.65,TOTAL=GRID*GRID;
@@ -794,7 +818,7 @@ let last=performance.now(),time=0,ouchAt=0;
 function loop(now){
   requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;U.time.value=time;
   const p=hero.position;
-  lavaT.offset.set(time*.012,time*.02);mirror.material.uniforms.time.value=time*.5;
+  mirror.material.uniforms.time.value=time*.5;
   {const near=Math.hypot(p.x-500,p.z+460)<520&&!look.quality;mirror.visible=near;water.visible=!near;const night=SKIES[look.sky].night;mirror.material.uniforms.sunColor.value.copy(U.sunC.value).multiplyScalar(1-night*.6)}
   netTick(dt);
   if(playing){
@@ -833,7 +857,7 @@ function loop(now){
     for(let i=foes.length-1;i>=0;i--){const b=foes[i];b.m.position.addScaledVector(b.v,dt);b.life-=dt;spark(b.m.position,b.m.material.color.getHex(),1,1,.6,0);
       const hit=Math.hypot(b.m.position.x-p.x,b.m.position.y-p.y-1.4,b.m.position.z-p.z)<.9;if(hit)damage(b.dmg);
       if(hit||b.life<0){scene.remove(b.m);b.m.geometry.dispose();b.m.material.dispose();foes.splice(i,1)}}
-    if(!flying&&lavaPools.some(([x,z,r])=>Math.hypot(p.x-x,p.z-z)<r)&&p.y<H(p.x,p.z)+1)damage(14*dt);
+    if(!flying&&Math.abs(p.x-VOL.x)<300&&Math.abs(p.z-VOL.z)<300){const ld=lavaDist(p.x,p.z);if(ld<0&&p.y<Math.max(H(p.x,p.z),Math.hypot(p.x-VOL.x,p.z-VOL.z)<34?VOL.lake:-99)+1.4){damage(28*dt);if(Math.random()<.3)spark(p.clone().setY(p.y+.4),0xff7a20,3,6,.6,4);if(time>(say.burn||0)){say.burn=time+2;say('Tu brûles ! Sors de la lave')}}}
     wait-=dt;
     if(wait<=0)for(const q of portals)if(Math.hypot(q.x-p.x,q.z-p.z)<1.8&&p.y<H(q.x,q.z)+4){
       const[x,z]=q.dest;spark(p,q.color,50,12,1,0);p.set(x,H(x,z),z);wait=2;air=vy=0;job=-1;gx=1e9;ready=false;
@@ -886,7 +910,7 @@ function loop(now){
 const MAP=240,mapC=document.createElement('canvas');mapC.width=mapC.height=MAP;
 {const c=mapC.getContext('2d'),im=c.createImageData(MAP,MAP);
   for(let j=0;j<MAP;j++)for(let i=0;i<MAP;i++){const x=(i/MAP-.5)*SIZE,z=(j/MAP-.5)*SIZE,y=H(x,z),o=(j*MAP+i)*4;let r,g,b;
-    if(y<SEA){r=35;g=110;b=170}else{const k=colorAt(x,z,y).convertLinearToSRGB(),shade=clamp(1+(y-H(x-8,z-8))*.04,.65,1.35);r=k.r*255*shade;g=k.g*255*shade;b=k.b*255*shade}
+    if(y<SEA){r=35;g=110;b=170}else if(lavaDist(x,z)<3){r=255;g=110+(i*j%7)*8;b=20}else{const k=colorAt(x,z,y).convertLinearToSRGB(),shade=clamp(1+(y-H(x-8,z-8))*.04,.65,1.35);r=k.r*255*shade;g=k.g*255*shade;b=k.b*255*shade}
     im.data[o]=r;im.data[o+1]=g;im.data[o+2]=b;im.data[o+3]=255}c.putImageData(im,0,0)}
 const mini=$('mini').getContext('2d'),big=$('bigmap').getContext('2d');
 function drawMap(ctx,size,span,cx,cz,labels){const px=v=>(v+SIZE/2)/SIZE*MAP,k=size/span,X=x=>(x-cx)*k+size/2,Y=z=>(z-cz)*k+size/2;
@@ -950,9 +974,11 @@ hero.position.y=H(0,0);size();requestAnimationFrame(loop);
 <script src="menu.js"></script>
 <script src="chateau.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="rig.js"></script>
 <script src="modele.js"></script>
 <script src="pnj.js"></script>
+<script src="vroid.js"></script>
 <script src="monde.js"></script>
-<script src="decor.js"></script>
+<script src="ville.js"></script>
 
 </body></html>

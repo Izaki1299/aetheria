@@ -49,7 +49,7 @@ function tower(x,z,r,h,m,cap){const y=H(x,z)-.5;mesh(cyl(r*.85,r,h,16),m,x,y+h/2
 function lamp(x,z){const y=H(x,z);mesh(cyl(.08,.12,3,8),wood,x,y+1.5,z);mesh(ball(.28),winM,x,y+3.1,z)}
 for(let i=0;i<5;i++){lamp(-6,22+i*13);lamp(6,22+i*13)}
 {const y=H(0,56);mesh(cyl(4,4.3,.9,24),stoneW,0,y+.4,56);mesh(cyl(3.4,3.4,.2,24),mat(0x2aa8d8,{roughness:.1,metalness:.3}),0,y+.82,56);mesh(cyl(.6,.9,3,12),stoneW,0,y+2,56);mesh(new THREE.OctahedronGeometry(.9),glow(0x7ff6ff,1.4),0,y+4.4,56);colliders.push([0,56,4.4])}
-tower(-40,88,4,20,stoneW,roofs[1]);tower(40,88,4,20,stoneW,roofs[1]);
+
 /* ruines près de chaque portail de région */
 ZONES.forEach(q=>{const x=q.x+q.arr[0],z=q.z+q.arr[1];for(let i=0;i<7;i++){const a=i*.9+.4,px=x+Math.cos(a)*16,pz=z+Math.sin(a)*16;if(H(px,pz)<SEA+1)continue;const h=2+(i*37%5);mesh(cyl(.55,.7,h,8),stoneW,px,H(px,pz)+h/2-.3,pz);colliders.push([px,pz,.9])}});
 /* citadelle de la nuit et arène */
@@ -320,6 +320,7 @@ function credits(){freeze(true);const root=gEl('div',{id:'credits'}),roll=gEl('d
 /* ---------- boucle ---------- */
 function storyTick(dt){
   const p=hero.position;
+  if(playing&&!flying&&!window.cine){window.mursSolides?.(p);}
   if(playing&&!flying&&!window.cine)for(const[x,z,r]of colliders){const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);if(d<r&&d>.01&&p.y<H(x,z)+8){p.x=x+dx/d*r;p.z=z+dz/d*r}}
   for(const k in CAST){const c=CAST[k];if(k==='hero'||cine&&cine.npc===k)continue;const d=Math.hypot(c.at[0]-p.x,c.at[1]-p.z);c.g.visible=d<250;
     if(d<14)c.g.rotation.y=Math.atan2(p.x-c.at[0],p.z-c.at[1]);c.head.rotation.z=Math.sin(time*.8+c.pitch*5)*.05;c.mat.map=(time+c.pitch*3)%4<.13?c.faces.blink:c.faces.base}
