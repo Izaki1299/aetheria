@@ -11,4 +11,15 @@ let avant=performance.now();(function rythme(now){requestAnimationFrame(rythme);
 const b=document.createElement('button');document.getElementById('shortcuts').appendChild(b);
 const ecrire=()=>b.textContent='⚔️ '+NIVEAUX[i].n;ecrire();
 b.onclick=()=>{i=(i+1)%NIVEAUX.length;try{localStorage.setItem('aetheria-difficulte',i)}catch(e){}ecrire();b.blur()};
+/* tous les boutons de gauche dans une seule grille, pour qu'ils ne se recouvrent plus */
+const barre=document.getElementById('shortcuts'),cote=document.getElementById('side');
+if(cote)barre.append(...cote.children);
+barre.style.display='grid';barre.style.gridTemplateColumns='auto auto';barre.style.justifyItems='start';
+/* à la première partie, on demande la difficulté */
+let choisi=false;try{choisi=localStorage.getItem('aetheria-difficulte')!==null}catch(e){}
+if(!choisi)(function attendre(){if(!playing||window.cine)return requestAnimationFrame(attendre);
+  const f=document.createElement('div');f.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;background:#171330f2;color:#fff;border:2px solid #ffd27f;border-radius:14px;padding:16px;text-align:center;width:min(360px,90%)';
+  f.textContent='Choisis ta difficulté';
+  NIVEAUX.forEach((v,n)=>{const c=document.createElement('button');c.textContent=v.n;c.style.cssText='display:block;width:100%;margin-top:8px';c.onclick=()=>{i=n;try{localStorage.setItem('aetheria-difficulte',n)}catch(e){}ecrire();f.remove();c.blur()};f.appendChild(c)});
+  document.body.appendChild(f)})();
 })();
