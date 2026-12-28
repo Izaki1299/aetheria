@@ -28,6 +28,14 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 #credits h2{font-size:.9rem;margin-top:60px}#credits strong{display:block;font:700 1.7rem Cinzel,serif;color:var(--gold)}
 #credits button{position:absolute;right:12px;bottom:12px}
 #game.incine #hud>*{visibility:hidden}
+#act-cine{position:absolute;inset:0;z-index:8;pointer-events:none;color:#fff;overflow:hidden;background:linear-gradient(180deg,#05071488 0%,transparent 34%,transparent 62%,#050714b8 100%)}
+#act-cine .cine-kicker{position:absolute;top:13%;left:7%;font:700 .78rem Cinzel,serif;letter-spacing:.34em;text-transform:uppercase;color:#ffd98b;text-shadow:0 2px 12px #000}
+#act-cine .cine-caption{position:absolute;left:7%;right:7%;bottom:15%;font:600 clamp(1.05rem,2.4vw,1.8rem) Cinzel,serif;line-height:1.45;text-shadow:0 3px 14px #000;max-width:980px;opacity:0;transform:translateY(12px);transition:opacity .55s,transform .55s}
+#act-cine .cine-caption.on{opacity:1;transform:none}
+#act-cine .cine-progress{position:absolute;left:7%;right:7%;bottom:8%;height:2px;background:#ffffff35}
+#act-cine .cine-progress i{display:block;width:0;height:100%;background:#ffd27a;box-shadow:0 0 12px #ffd27a}
+#act-cine .cine-skip{position:absolute;right:5%;top:12%;pointer-events:auto;background:#11182acc;border:1px solid #ffffff66;color:white;border-radius:20px;padding:8px 15px}
+#act-cine:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 48%,#0005 100%)}
 #powers{display:grid;grid-template-columns:repeat(3,58px)}
 #menu #storyBtn{width:100%;margin-top:16px;font:700 1.25rem Cinzel,serif;padding:14px;background:linear-gradient(90deg,#8a4fe0,#ff6fa8)}
 @media(max-width:700px){#quest{top:auto;bottom:250px;max-width:70%}#bossbar{top:200px;width:70%}}
@@ -119,6 +127,51 @@ const ACTS=[
 /* ---------- cinématiques ---------- */
 let cine=null,banner=null;
 function titleCard(sub,title,then){if(banner)banner.remove();banner=gEl('div',{id:'card',className:'on'});gEl('div',{textContent:sub},banner);gEl('h1',{textContent:title},banner);sfx('victory');const c=banner;setTimeout(()=>{c.remove();if(then&&story.on)then()},3500)}
+
+/* ---------- cinématiques d'acte : séquences 3D temps réel de 30 secondes ---------- */
+const ACT_CINEMAS=[
+ {region:[0,0],guardian:'elya',shots:[
+  ['AETHERIA','Depuis mille ans, le soleil refuse de se coucher.'],['HIKARI','Au pied de l’autel, une Veilleuse ouvre les yeux.'],['LE PREMIER SIGNE','Une fissure traverse le ciel. Les ombres gagnent les ruelles.'],['LE SERMENT','Lyséa comprend que l’héritage de sa mère lui appartient désormais.'],['ACTE I','La nuit qui frappe à la porte']]},
+ {region:[-500,-338],guardian:'kaela',shots:[
+  ['YUKIHANA','Au nord, la neige recouvre les chemins et les souvenirs.'],['LE COL DE GIVRE','Une chaîne ancienne pulse sous la glace.'],['HRIMNIR','Le colosse veille sur le sceau, prisonnier de sa propre douleur.'],['LE DOUTE','Lyséa découvre qu’un sceau peut aussi être une prison.'],['ACTE II','Le premier mensonge']]},
+ {region:[500,-278],guardian:'ondine',shots:[
+  ['ASAHI','Le grand lac garde le souvenir d’un monde qui savait dormir.'],['LE CHANT','Sous la surface, une mélodie ancienne remonte des profondeurs.'],['LE LÉVIATHAN','Une ombre immense s’éveille dans les eaux bleues.'],['LA COMPASSION','Lyséa choisit d’apaiser plutôt que de détruire.'],['ACTE III','La berceuse oubliée']]},
+ {region:[-488,378],guardian:'nyx',shots:[
+  ['MIDORI','Dans la forêt, les racines conservent ce que les hommes ont oublié.'],['LES SOUVENIRS','Des spores lumineuses révèlent la dernière parole d’Aline.'],['LA VÉRITÉ','Noctharion n’a jamais été le monstre des légendes.'],['LE CHOIX','Lyséa comprend que réparer les chaînes serait une erreur.'],['ACTE IV','Ce que cachent les racines']]},
+ {region:[488,333],guardian:'rhea',shots:[
+  ['ENKAZAN','Le volcan gronde autour de la dernière chaîne.'],['IGNAR','Le gardien de braise obéit encore à un ordre oublié.'],['LA DERNIÈRE CHAÎNE','La lave éclaire le bouclier caché dans son cœur.'],['LE DÉPART','La citadelle s’ouvre. Le dernier voyage commence.'],['ACTE V','La dernière chaîne']]},
+ {region:[0,-620],guardian:'elya',shots:[
+  ['LA CITADELLE','Au-delà des nuages, la forteresse attend la Veilleuse.'],['MILLE ANS','Noctharion n’a connu ni repos, ni nuit, ni pardon.'],['LE GARDIEN','La colère du dieu enchaîné fait trembler les pierres.'],['LE DERNIER CHOIX','Lyséa ne vient pas vaincre la nuit. Elle vient l’écouter.'],['ACTE FINAL','La paix de la nuit']]}
+];
+let actCine=null;
+const smoothC=t=>t*t*(3-2*t);
+function playActCinematic(index,done){
+  const data=ACT_CINEMAS[index]||ACT_CINEMAS[0],root=gEl('div',{id:'act-cine'}),kick=gEl('div',{className:'cine-kicker',textContent:'AETHERIA  ·  CHRONIQUES DES VEILLEUSES'},root),caption=gEl('div',{className:'cine-caption'},root),progress=gEl('div',{className:'cine-progress'},root),fill=gEl('i',{},progress),skip=gEl('button',{className:'cine-skip',textContent:'Passer  ›'},root);
+  const koriBoneNames=['J_Bip_C_Head','J_Bip_L_UpperArm','J_Bip_R_UpperArm','J_Bip_L_ForeArm','J_Bip_R_ForeArm'];
+  const old={cam:cam.position.clone(),q:cam.quaternion.clone(),fov:cam.fov,hero:hero.position.clone(),heroR:hero.rotation.y,kori:CAST.kori?.g.position.clone(),koriR:CAST.kori?.g.rotation.y,koriBones:koriBoneNames.map(n=>{const b=CAST.kori?.g.getObjectByName(n);return b?{name:n,rotation:b.rotation.clone()}:null}).filter(Boolean),guardian:CAST[data.guardian]?.g.position.clone(),guardianR:CAST[data.guardian]?.g.rotation.y};
+  const [x,z]=data.region,ground=H(x,z),actors=[hero];
+  hero.position.set(x,ground,z+9);hero.rotation.y=0;
+  if(CAST.kori){CAST.kori.g.visible=true;CAST.kori.g.position.set(x+2.2,H(x+2.2,z+11),z+11);CAST.kori.g.rotation.y=Math.PI;actors.push(CAST.kori.g)}
+  const guard=CAST[data.guardian];if(guard){guard.g.visible=true;guard.g.position.set(x-3.2,H(x-3.2,z+7),z+7);guard.g.rotation.y=0;actors.push(guard.g)}
+  if(flying)toggleDragon();freeze(true);
+  const shots=data.shots.map((q,i)=>({label:q[0],line:q[1],cx:x+[0,22,-18,12,0][i],cz:z+[42,24,10,-16,-34][i],cy:ground+[26,20,13,9,16][i],tx:x+[0,0,0,0,0][i],tz:z+[0,4,8,7,0][i],ty:ground+[4,3,2,2,5][i]}));
+  actCine={root,caption,kick,fill,skip,started:performance.now(),duration:30000,shots,old,actors,guardKey:data.guardian,done,shot:-1,ended:false};
+  const finish=()=>{if(!actCine||actCine.ended)return;const d=actCine;d.ended=true;actCine=null;d.root.remove();cam.position.copy(d.old.cam);cam.quaternion.copy(d.old.q);cam.fov=d.old.fov;cam.updateProjectionMatrix();hero.position.copy(d.old.hero);hero.rotation.y=d.old.heroR;if(CAST.kori&&d.old.kori){CAST.kori.g.position.copy(d.old.kori);CAST.kori.g.rotation.y=d.old.koriR;for(const b of d.old.koriBones){const bone=CAST.kori.g.getObjectByName(b.name);if(bone)bone.rotation.copy(b.rotation)}}if(guard&&d.old.guardian){guard.g.position.copy(d.old.guardian);guard.g.rotation.y=d.old.guardianR}freeze(false);yaw=Math.PI;if(d.done&&story.on)d.done()};
+  const keyHandler=e=>{if(actCine&&(e.code==='Escape'||e.code==='Space'||e.code==='Enter')){e.preventDefault();finish()}};
+  actCine.finish=()=>{removeEventListener('keydown',keyHandler);finish()};skip.onclick=actCine.finish;addEventListener('keydown',keyHandler);
+  sfx('portal');
+}
+function actCinematicTick(){const d=actCine;if(!d)return;const elapsed=Math.min(d.duration,performance.now()-d.started),shotIndex=Math.min(4,Math.floor(elapsed/6000)),local=(elapsed-shotIndex*6000)/6000,q=d.shots[shotIndex];
+  if(shotIndex!==d.shot){d.shot=shotIndex;d.caption.classList.remove('on');d.kick.textContent=q.label;d.caption.textContent=q.line;requestAnimationFrame(()=>d.caption.classList.add('on'));sfx('victory');
+    const pos=new THREE.Vector3(q.tx, q.ty+1.5,q.tz);if(window.spark&&shotIndex>0)spark(pos,([0xffd27a,0x8fe0ff,0x40d0ff,0xb060ff,0xff6a20,0xb050ff][story.a]||0xffd27a),24,5,.65,2)}
+  const next=d.shots[Math.min(4,shotIndex+1)],u=smoothC(local),cx=THREE.MathUtils.lerp(q.cx,next.cx,u),cy=THREE.MathUtils.lerp(q.cy,next.cy,u),cz=THREE.MathUtils.lerp(q.cz,next.cz,u),tx=THREE.MathUtils.lerp(q.tx,next.tx,u),ty=THREE.MathUtils.lerp(q.ty,next.ty,u),tz=THREE.MathUtils.lerp(q.tz,next.tz,u);
+  cam.position.set(cx,cy,cz);cam.lookAt(tx,ty,tz);cam.fov=THREE.MathUtils.lerp(48,38,Math.min(1,elapsed/12000));cam.updateProjectionMatrix();
+  const pulse=Math.sin(elapsed/1000*2.2);hero.position.y=H(hero.position.x,hero.position.z)+Math.abs(pulse)*.035;hero.rotation.y=Math.sin(elapsed/1000*.35)*.12;
+  const h=CAST.hero;if(h.head)h.head.rotation.z=Math.sin(elapsed/1000*.9)*.025;if(h.armR)h.armR.rotation.x=-.08+Math.sin(elapsed/1000*1.25)*.045;if(h.armL)h.armL.rotation.x=.04+Math.sin(elapsed/1000*1.1+1)*.04;
+  if(CAST.kori){const k=CAST.kori;k.g.rotation.y=Math.PI+Math.sin(elapsed/1000*.45)*.08;const kh=k.g.getObjectByName('J_Bip_C_Head'),kl=k.g.getObjectByName('J_Bip_L_UpperArm'),kr=k.g.getObjectByName('J_Bip_R_UpperArm');if(kh)kh.rotation.z=Math.sin(elapsed/1000*1.1)*.025;if(kl)kl.rotation.x=Math.sin(elapsed/1000*1.25)*.035;if(kr)kr.rotation.x=-.10+Math.sin(elapsed/1000*1.4)*.07;if(!kh&&k.head)k.head.rotation.z=Math.sin(elapsed/1000*1.1)*.035}
+  if(guard){const g=CAST[d.guardKey];if(g?.head)g.head.rotation.x=Math.sin(elapsed/1000*1.5)*.035}
+  d.fill.style.width=(elapsed/d.duration*100)+'%';if(elapsed>=d.duration)d.finish();
+}
 function voice(who,text){if(window.speak)speak(who,text,`a${story.a+1}s${story.s+1}l${cine.i+1}`,CAST[who].pitch)}
 function freeze(on){window.cine=on;$('game').classList.toggle('incine',on);for(const k in keys)keys[k]=0;joy.x=joy.y=0;
   if(on){for(const b of foes.splice(0)){scene.remove(b.m)}}}
@@ -290,12 +343,12 @@ function nextStep(){const act=ACTS[story.a];story.s++;
     reward(5,150);story.a++;story.s=0;hp=maxHp();
     if(story.a<ACTS.length){saveStory();showAct();return}}
   saveStory();enterStep()}
-function showAct(){const act=ACTS[story.a];clearStory();freeze(true);titleCard(act.t,act.n,()=>{freeze(false);enterStep()})}
+function showAct(){const act=ACTS[story.a];clearStory();playActCinematic(story.a,()=>titleCard(act.t,act.n,()=>{freeze(false);enterStep()}))}
 function storyStart(fresh){
   if(fresh||story.a>=ACTS.length){story.a=0;story.s=0;saveStory()}
   initAudio();start(true);story.on=true;hp=maxHp();hero.position.set(0,H(0,3),3);yaw=Math.PI;
   if(!story.s)showAct();else{enterStep();say('Reprise de l\'aventure. Suis la lumière dorée.')}}
-function storyStop(){story.on=false;clearStory();if(cine){const d=cine;cine=null;d.root.remove();faceM.map=faceT}freeze(false);if(banner)banner.remove();if(window.hush)hush();marker.visible=false;quest.hidden=bossbar.hidden=true}
+function storyStop(){story.on=false;clearStory();if(actCine)actCine.finish();if(cine){const d=cine;cine=null;d.root.remove();faceM.map=faceT}freeze(false);if(banner)banner.remove();if(window.hush)hush();marker.visible=false;quest.hidden=bossbar.hidden=true}
 window.onDefeat=()=>{const o=story.boss;if(!story.on||!o)return;o.hp=o.max;o.acd=3;for(const w of waves.splice(0))scene.remove(w.m);for(const w of meteors.splice(0))scene.remove(w.m,w.rock);
   const z=o.z+(o.titan?62:30);hero.position.set(o.x,H(o.x,z),z);yaw=Math.PI;say(`${o.name} t'a vaincue. Relève-toi !`)};
 
@@ -320,6 +373,7 @@ function credits(){freeze(true);const root=gEl('div',{id:'credits'}),roll=gEl('d
 /* ---------- boucle ---------- */
 function storyTick(dt){
   const p=hero.position;
+  if(actCine){actCinematicTick();return}
   if(playing&&!flying&&!window.cine){window.mursSolides?.(p);}
   if(playing&&!flying&&!window.cine)for(const[x,z,r]of colliders){const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);if(d<r&&d>.01&&p.y<H(x,z)+8){p.x=x+dx/d*r;p.z=z+dz/d*r}}
   for(const k in CAST){const c=CAST[k];if(k==='hero'||cine&&cine.npc===k)continue;const d=Math.hypot(c.at[0]-p.x,c.at[1]-p.z);c.g.visible=d<250;

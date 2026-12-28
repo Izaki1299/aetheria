@@ -18,6 +18,6 @@ const SCENES=[
 SCENES.forEach((s,i)=>{const a=ACTS[i].steps;i<5?a.push(s):a.splice(a.findIndex(e=>e.type==='credits'),0,s)});
 /* Kori rejoint l'endroit de sa prochaine scène */
 let ici=VILLAGE;
-(function suivre(){requestAnimationFrame(suivre);const s=ACTS[story.a]?.steps[story.s],but=s&&s.npc==='kori'?s.at:VILLAGE;
+(function suivre(){requestAnimationFrame(suivre);if(window.cine)return;const s=ACTS[story.a]?.steps[story.s],but=s&&s.npc==='kori'?s.at:VILLAGE;
   if(but!==ici){ici=CAST.kori.at=but;g.position.set(but[0],H(...but),but[1])}})();
 })();
