@@ -2,7 +2,7 @@
 'use strict';
 (()=>{
 const modeles=[],NB=6,loader=new THREE.GLTFLoader(),MAX=matchMedia('(pointer:coarse)').matches?12:24;
-for(let i=0;i<NB;i++)loader.load('models/hab'+i+'.glb',g=>modeles.push(g.scene),undefined,e=>console.warn('habitant non chargé',i,e));
+for(let i=0;i<NB;i++)loader.load('models/hab'+i+'.glb',g=>{modeles[i]=g.scene},undefined,e=>console.warn('habitant non chargé',i,e));
 const CHEV=['#ffffff','#f5d76e','#c0603a','#6b7cff','#5fd3a8','#c98bff','#ff8fc0','#8a6a58','#9a9aa8','#ff6b5a'];
 const HABIT=['#ffffff','#ff9a9a','#9ab8ff','#a8e6a0','#d9a8ff','#ffd27f','#8fe0e0','#b0b0c0'];
 function copier(src){const c=src.clone(true),a=[],b=[],map=new Map();src.traverse(n=>a.push(n));c.traverse(n=>b.push(n));a.forEach((n,i)=>map.set(n,b[i]));
@@ -38,9 +38,11 @@ function marcher(v,g,dt,now){
   if(o.Hips){o.Hips.rotation.y=s.hanches*.45*a;if(o.Spine)o.Spine.rotation.set(Math.sin(now*.0017+g.id)*.012*(1-a),-s.hanches*.45*a+s.torsion*.5*a,0)}
   v.w.position.y=s.saut*taille*a+Math.sin(now*.002+g.id)*.006*(1-a);
 }
+/* partagé avec plus.js (kimonos) */
+window.habitantsAnime={modeles,NB,copier};
 let actifs=[],tri=0,t0=performance.now();
 (function vie(now){requestAnimationFrame(vie);const dt=Math.min(.05,Math.max(0,(now-t0)/1000))||0;t0=now||t0;
-  if(modeles.length<NB)return;
+  if(Object.keys(modeles).length<NB)return;
   if(now-tri>600){tri=now;
     const proches=(window.habitants||[]).filter(q=>q.g.parent&&q.g.visible&&q.g.position.distanceTo(hero.position)<60)
       .sort((a,b)=>a.g.position.distanceTo(hero.position)-b.g.position.distanceTo(hero.position)).slice(0,MAX);

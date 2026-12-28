@@ -55,6 +55,13 @@ L_.load('models/plus/kimono.glb',f=>{const b=new THREE.Box3().setFromObject(f.sc
   const ch=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),h);ch.position.set(0,2.5,-.13);g.add(ch);
   for(const s of[-1,1]){const oeil=new THREE.Mesh(new THREE.SphereGeometry(.022,8,6),new THREE.MeshBasicMaterial({color:0x201018}));oeil.position.set(s*.06,2.35,.16);g.add(oeil)}
   scene.add(g);danse.push(g)}
+ /* remplace les têtes rondes par les visages anime */
+ (function visages(){const A=window.habitantsAnime;if(!A||Object.keys(A.modeles).length<A.NB||A.modeles.includes(undefined))return setTimeout(visages,500);
+  danse.forEach((g,i)=>{const t=A.copier(A.modeles[i%A.modeles.length]);let os=null;
+   t.traverse(o=>{if(o.name==='J_Bip_C_Head')os=o;if(o.isMesh){o.frustumCulled=false;const mats=[].concat(o.material);if(mats.every(x=>/_CLOTH|_Body_/.test(x.name)))o.visible=false}});
+   if(!os)return;t.updateMatrixWorld(true);const bt=new THREE.Box3().setFromObject(t),s=2.45/(bt.max.y-bt.min.y),y=os.getWorldPosition(new V()).y;
+   g.children.slice(1).forEach(c=>c.visible=false);t.scale.setScalar(s);t.rotation.y=Math.PI;t.position.y=2.17-y*s;g.add(t);
+   const cou=new THREE.Mesh(new THREE.CylinderGeometry(.065,.075,.22,12),peau);cou.position.y=2.12;g.add(cou)})})();
  (function bal(now){requestAnimationFrame(bal);const t=(now||0)/1000;danse.forEach((g,i)=>{const rond=i<10,a=i*(rond?.628:1.05)+t*(rond?.18:.04),r=rond?8:20+i%3*3,x=Math.cos(a)*r,z=(rond?34:28)+Math.sin(a)*r;
   g.visible=Math.hypot(x-hero.position.x,z-hero.position.z)<110;g.position.set(x,H(x,z)+.05+Math.abs(Math.sin(t*3+i))*.08,z);g.rotation.y=rond?Math.atan2(-x,34-z)+Math.sin(t*2+i)*.6:-a;g.rotation.z=Math.sin(t*3+i)*.05})})()});
 /* toutes les armes sont disponibles dans la barre */
@@ -67,14 +74,25 @@ for(let i=0;i<14;i++){const a=i*.449;pose('sakura',Math.cos(a)*26,Math.sin(a)*26
 L_.load('models/plus/katana.glb',f=>{const m=f.scene,d=new THREE.Box3().setFromObject(m).getSize(new V()),g=new THREE.Group();g.add(m);if(d.x>=d.y&&d.x>=d.z)m.rotation.z=Math.PI/2;else if(d.z>d.y)m.rotation.x=-Math.PI/2;g.scale.setScalar(1.6/Math.max(d.x,d.y,d.z));const c=new THREE.Box3().setFromObject(g).getCenter(new V());g.position.set(-c.x,.6-c.y,-c.z);const w=WEAPONS[0];w.m.children.forEach(o=>o.visible=false);w.m.add(g);w.n='Katana'});
 /* Kori : Sakurada Fumiriya */
 L_.load('models/plus/kori.glb',f=>{const g=CAST.kori.g,m=f.scene,b=new THREE.Box3().setFromObject(m),k=2.4/(b.max.y-b.min.y);g.children.forEach(c=>c.visible=false);m.scale.setScalar(k);m.position.y=-b.min.y*k;m.rotation.y=Math.PI;m.traverse(o=>{o.frustumCulled=false;const r=o.name.match(/^J_Bip_([LR])_UpperArm$/);if(r)o.rotation.z=(r[1]==='L'?1:-1)*1.25});g.add(m)});
+/* monstres personnalisés : models/monstres/<type>.glb remplace le monstre de ce type */
+const LM=new THREE.GLTFLoader(),perso={},HAUT={big:4.8,beast:2.4,autre:1.9};
+const cloner=src=>{const c=src.clone(true),a=[],b=[],map=new Map();src.traverse(n=>a.push(n));c.traverse(n=>b.push(n));a.forEach((n,i)=>map.set(n,b[i]));
+ a.forEach(n=>{if(n.isSkinnedMesh)map.get(n).bind(new THREE.Skeleton(n.skeleton.bones.map(x=>map.get(x)),n.skeleton.boneInverses),n.bindMatrix)});return c};
+for(const type of Object.keys(KINDS))LM.load('models/monstres/'+type+'.glb',f=>{perso[type]=f.scene},undefined,()=>{});
+setInterval(()=>{for(const o of slimes){const src=perso[o.type];if(!src||o.modele)continue;o.modele=true;
+ const m=cloner(src),b=new THREE.Box3().setFromObject(m),k=(o.big?HAUT.big:o.shape==='beast'?HAUT.beast:HAUT.autre)/(b.max.y-b.min.y);
+ m.traverse(n=>{n.frustumCulled=false;const r=n.name.match(/^J_Bip_([LR])_UpperArm$/);if(r)n.rotation.z=(r[1]==='L'?1:-1)*1.25});
+ o.skin.children.forEach(c=>c.visible=false);o.flap.length=0;o.spin.length=0;m.scale.setScalar(k);m.position.y=-b.min.y*k;
+ const g=new THREE.Group();g.add(m);if(src.getObjectByName('J_Bip_C_Hips'))g.rotation.y=Math.PI;o.skin.add(g)}},1000);
 /* musiques */
-const son=new Audio();son.loop=true;son.volume=.4;let cour=0,resto=false,combat=false,victoire=0;
+const son=new Audio();son.loop=true;son.volume=.4;son.addEventListener('pause',()=>{if(!look.music&&!document.hidden)son.play().catch(()=>{})});son.addEventListener('ended',()=>{son.currentTime=0;son.play().catch(()=>{})});let cour=0,resto=false,combat=false,victoire=0;
 const ent=window.entrerResto;if(ent)window.entrerResto=cb=>{resto=true;ent(()=>{resto=false;cb&&cb()})};
 const lieux=[[-500,-338,8],[500,-278,16],[-488,378,9],[488,333,17],[-420,-60,14]];
 setInterval(()=>{if(look.music){son.pause();return}if(AC&&musicBus)musicBus.gain.value=0;const p=hero.position,now=Date.now();
  const c=playing&&slimes.some(o=>!o.dead&&Math.hypot(o.x-p.x,o.z-p.z)<14);if(combat&&!c&&!resto)victoire=now+8000;combat=c;
  const l=lieux.find(([x,z])=>Math.hypot(p.x-x,p.z-z)<130),k=CAST.kori.g.position;
- const n=!playing?1:resto?10:presBoss()?20:c?18:now<victoire?19:window.cine&&Math.hypot(p.x-k.x,p.z-k.z)<8?4:l?l[2]:Math.hypot(p.x,p.z)<150?7:12;
+ const ville=abri(p.x,p.z);
+ const n=resto?10:!playing?1:ville&&!presBoss()?(l?l[2]:7):presBoss()?20:c?18:now<victoire?19:window.cine&&Math.hypot(p.x-k.x,p.z-k.z)<8?4:l?l[2]:Math.hypot(p.x,p.z)<150?7:12;
  if(n!==cour){cour=n;son.src='musique/t'+n+'.mp3'}if(son.paused)son.play().catch(()=>{})},700);
 /* derniers packs */
 fetch('models/plus2/liste.json').then(r=>r.json()).then(L=>L.forEach(([n,x,z,k])=>pose('../plus2/'+n,x,z,{k,a:0})));

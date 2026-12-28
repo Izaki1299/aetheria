@@ -1,0 +1,14 @@
+Deposer ici les modeles .glb, avec exactement ces noms :
+slime.glb
+follet.glb
+loup.glb
+givre.glb
+yeti.glb
+meduse.glb
+serpent.glb
+champi.glb
+fee.glb
+ent.glb
+diablotin.glb
+salamandre.glb
+magma.glb

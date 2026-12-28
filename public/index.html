@@ -533,6 +533,9 @@ WEAPONS.forEach((w,i)=>{w.m.name='w'+i;hand.add(w.m)});
 
 /* monstres magiques */
 const slimes=[];
+/* zones protégées : villes et villages [x, z, rayon] */
+const ABRIS=[[0,0,145],[-190,60,52],[170,150,52],[120,-210,52],[-200,-240,52],[360,160,52],[-330,200,52],[300,-80,52],[-90,300,52],[500,-290,50],[-420,-60,30]];
+const abri=(x,z)=>ABRIS.find(([u,v,r])=>Math.hypot(x-u,z-v)<r);
 const barTex=new THREE.CanvasTexture(Object.assign(document.createElement('canvas'),{width:4,height:4}));{const c=barTex.image.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,4,4)}
 const barSprite=(color,w,y,parent,order)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:barTex,color,depthTest:false,fog:false,toneMapped:false}));s.center.set(0,.5);s.scale.set(w,.14,1);s.position.set(-w/2,y,0);s.renderOrder=order;parent.add(s);return s};
 const glow=(c,i=1.2)=>mat(c,{emissive:c,emissiveIntensity:i,roughness:.3});
@@ -848,14 +851,16 @@ function loop(now){
     for(const o of slimes){
       if(o.dead){o.dead-=dt;if(o.dead<=0){o.dead=0;o.hp=o.max;o.x=o.hx;o.z=o.hz;o.m.visible=true}continue}
       const dx=p.x-o.x,dz=p.z-o.z,d=Math.hypot(dx,dz);if(d>140||window.cine)continue;o.t+=dt*4;
-      const calm=Math.hypot(p.x,p.z)<26,keep=o.shoot?9:o.r+.5;
-      if(!calm&&d<28&&d>keep){const nx=o.x+dx/d*o.speed*dt,nz=o.z+dz/d*o.speed*dt;if(o.water?H(nx,nz)<SEA+2.5:H(nx,nz)>SEA+.5){const q={x:nx,y:H(nx,nz),z:nz};window.mursSolides&&window.mursSolides(q);o.x=q.x;o.z=q.z}}
+      /* un monstre ordinaire né en ville est renvoyé dehors (les ennemis de l'histoire restent) */
+      if(!o.story){const a=abri(o.x,o.z);if(a){const[u,v,r]=a;let X,Z,n=0;do{const t=Math.random()*6.283,l=r+8+Math.random()*70;X=u+Math.cos(t)*l;Z=v+Math.sin(t)*l}while(n++<40&&(abri(X,Z)||(o.water?H(X,Z)>SEA-1:H(X,Z)<SEA+1)));o.x=o.hx=X;o.z=o.hz=Z;continue}}
+      const calm=!o.story&&!!abri(p.x,p.z),keep=o.shoot?9:o.r+.5;
+      if(!calm&&d<28&&d>keep){const nx=o.x+dx/d*o.speed*dt,nz=o.z+dz/d*o.speed*dt;if(o.water?H(nx,nz)<SEA+2.5:H(nx,nz)>SEA+.5){const q={x:nx,y:H(nx,nz),z:nz};window.mursSolides&&window.mursSolides(q);if(o.story||!abri(q.x,q.z)){o.x=q.x;o.z=q.z}}}
       if(d<28)o.m.rotation.y=Math.atan2(dx,dz);
       if(!calm&&o.shoot&&d<24&&Math.abs(p.y-o.m.position.y)<12&&(o.cd-=dt)<0){o.cd=2.4;const m=mesh(ball(.28),glow(o.shoot,2),o.x,o.m.position.y,o.z);
         foes.push({m,v:new THREE.Vector3(p.x,p.y+1.4,p.z).sub(m.position).setLength(15),life:2.5,dmg:o.dmg})}
       if(!calm&&!o.shoot&&d<o.r+.9&&Math.abs(p.y-o.m.position.y)<3.5)damage(o.dmg*dt)}
     for(let i=foes.length-1;i>=0;i--){const b=foes[i];b.m.position.addScaledVector(b.v,dt);b.life-=dt;spark(b.m.position,b.m.material.color.getHex(),1,1,.6,0);
-      const hit=Math.hypot(b.m.position.x-p.x,b.m.position.y-p.y-1.4,b.m.position.z-p.z)<.9;if(hit)damage(b.dmg);
+      const hit=Math.hypot(b.m.position.x-p.x,b.m.position.y-p.y-1.4,b.m.position.z-p.z)<.9;if(hit&&(story.on||!abri(p.x,p.z)))damage(b.dmg);
       if(hit||b.life<0){scene.remove(b.m);b.m.geometry.dispose();b.m.material.dispose();foes.splice(i,1)}}
     if(!flying&&Math.abs(p.x-VOL.x)<300&&Math.abs(p.z-VOL.z)<300){const ld=lavaDist(p.x,p.z);if(ld<0&&p.y<Math.max(H(p.x,p.z),Math.hypot(p.x-VOL.x,p.z-VOL.z)<34?VOL.lake:-99)+1.4){damage(28*dt);if(Math.random()<.3)spark(p.clone().setY(p.y+.4),0xff7a20,3,6,.6,4);if(time>(say.burn||0)){say.burn=time+2;say('Tu brûles ! Sors de la lave')}}}
     wait-=dt;

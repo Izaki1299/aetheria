@@ -86,11 +86,14 @@ async function construire(){
     const c={Sushis:0xff8a65,Gyoza:0xf3d9a4,Tempura:0xe8a33d,Yakitori:0x8a4a1f,'Matcha et dango':0x8bc34a}[p];
     for(let i=0;i<5;i++)maille(new THREE.SphereGeometry(.07,12,10),c,g,Math.cos(i*1.256)*.15,.11,Math.sin(i*1.256)*.15);return g};
   /* nourriture 3D sur les tables et dans les assiettes commandées */
-  const mets=async(n,x,y,z,parent=s)=>{const m=(await charger('models/food/'+n+'.glb')).scene,b=new THREE.Box3().setFromObject(m),d=b.getSize(new THREE.Vector3()),k=.45/Math.max(d.x,d.z);m.scale.setScalar(k);m.position.set(x-(b.min.x+b.max.x)/2*k,y-b.min.y*k,z-(b.min.z+b.max.z)/2*k);parent.add(m)};
+  const mets=async(n,x,y,z,parent=s)=>{const m=(await charger('models/'+(n.includes('/')?n:'food/'+n)+'.glb')).scene.clone(true),b=new THREE.Box3().setFromObject(m),d=b.getSize(new THREE.Vector3()),k=.45/Math.max(d.x,d.z);m.scale.setScalar(k);m.position.set(x-(b.min.x+b.max.x)/2*k,y-b.min.y*k,z-(b.min.z+b.max.z)/2*k);parent.add(m)};
   const N=['takoyaki','taiyaki','maki_roll','tempura','rice_bowl','curry_plate','dango'];
   [[-1.3,-3.8],[-1.3,-1.8],[-1.3,.2],[-1.3,2.2],[-5.6,-3.5],[-5.6,0],[3.1,-3.3]].forEach(([x,z],i)=>mets(N[i],x,sur(x,z),z).catch(()=>{}));
-  const plat={Takoyaki:'takoyaki',Taiyaki:'taiyaki',Sushis:'maki_roll',Tempura:'tempura',Dango:'dango','Matcha et dango':'dango'};
-  const servir3D=p=>{if(!plat[p])return servir(p);const g=new THREE.Group();g.position.set(-1.5,sur(-1.5,3.3),3.3);s.add(g);mets(plat[p],0,.02,0,g);return g};
+  /* les plats autrefois posés par terre en ville sont sur les tables */
+  const TABLES=[[-1.3,-3.8],[-1.3,-1.8],[-1.3,.2],[-1.3,2.2],[-5.6,-3.5],[-5.6,0],[3.1,-3.3]];
+  [51,52,54,55,59,60,62,67,71,75,77,79,80,84].forEach((m,i)=>{const[x,z]=TABLES[i%7],dz=i<7?.45:-.45;mets('plus2/m'+m,x,sur(x,z+dz),z+dz).catch(()=>{})});
+  const plat={Takoyaki:['takoyaki'],Taiyaki:['plus2/m79'],'Ramen tonkotsu':['plus2/m63'],Sushis:['plus2/m61'],Gyoza:['plus2/m58'],Tempura:['tempura'],Dango:['plus2/m56'],'Matcha et dango':['plus2/m68','plus2/m56']};
+  const servir3D=p=>{if(!plat[p])return servir(p);const g=new THREE.Group();g.position.set(-1.5,sur(-1.5,3.3),3.3);s.add(g);plat[p].forEach((n,i)=>mets(n,0,.02,i*.5,g).catch(e=>console.warn(n,e)));return g};
   return {ui,R3,s,cam,titre,bulle,serveuses,cuisinieres,heroine,vapeur,servir:servir3D,taille};
 }
 const PLACES=[[-3.6,.5],[.9,-1],[-3.6,-3.5],[.9,3]];
@@ -139,7 +142,11 @@ setTimeout(async()=>{
     const b=new THREE.Box3().setFromObject((await charger(url)).scene),w=(b.max.x-b.min.x)*k/2*.85,d=(b.max.z-b.min.z)*k/2*.85;window.boites.push({x:q.x,z:q.z,a:q.a,w,d});
     q.devant=[q.x+Math.sin(q.a)*(d+2),q.z+Math.cos(q.a)*(d+2)];return q};
   const shop=await placer('models/shop.glb',.7),resto=await placer('models/maison0.glb',.9);
-  const v=await fille(2,'#ff9ec4');v.position.set(shop.devant[0]+1.5,H(...shop.devant),shop.devant[1]);v.rotation.y=shop.a;scene.add(v);
+  const v=await fille(2,'#ff9ec4');/* derrière le comptoir : position dans le repère de la boutique (échelle .7) */
+  const lx=1.26,lz=.2,co=Math.cos(shop.a),si=Math.sin(shop.a);v.position.set(shop.x+lx*co+lz*si,shop.y+.15,shop.z-lx*si+lz*co);v.rotation.y=shop.a;scene.add(v);
+  /* elle prépare les plats : une main remue, l'autre tient le bol */
+  (function cuisine(now){requestAnimationFrame(cuisine);const o=v.userData.os,t=(now||0)/1000;if(!o||!o.RUpperArm)return;
+    o.RUpperArm.rotation.set(0,.9+Math.sin(t*6)*.25,-1.1);o.RLowerArm.rotation.y=.5+Math.cos(t*6)*.35;o.LUpperArm.rotation.set(0,-.8,1.1);o.LLowerArm.rotation.y=-.6})();
   const bulle=el('div',BOITE+'40');bulle.hidden=true;let pres='';window.restos={shop,resto,entrer};
   setInterval(()=>{if(actif)return;const d=q=>Math.hypot(hero.position.x-q.devant[0],hero.position.z-q.devant[1]);
     const ou=!playing||flying?'':d(shop)<5?'shop':'';if(ou===pres)return;pres=ou;bulle.hidden=true;
