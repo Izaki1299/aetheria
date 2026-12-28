@@ -539,7 +539,7 @@ function scannerVillageoisEtQuetes(){
   try{
     if(typeof CAST!=='undefined'&&CAST){
       for(const k in CAST){
-        if(k==='hero')continue;
+        if(k==='hero'||k==='kori')continue; /* Kori garde son modèle (plus.js) */
         const c=CAST[k];
         if(c&&c.g&&!pnjRemplaces.has(c.g)){
           remplacerPNJExact(c.g,false);

@@ -8,7 +8,9 @@ const HABIT=['#ffffff','#ff9a9a','#9ab8ff','#a8e6a0','#d9a8ff','#ffd27f','#8fe0e
 function copier(src){const c=src.clone(true),a=[],b=[],map=new Map();src.traverse(n=>a.push(n));c.traverse(n=>b.push(n));a.forEach((n,i)=>map.set(n,b[i]));
   a.forEach(n=>{if(n.isSkinnedMesh){const d=map.get(n);d.bind(new THREE.Skeleton(n.skeleton.bones.map(x=>map.get(x)),n.skeleton.boneInverses),n.bindMatrix)}});return c}
 function fabriquer(q){
-  const i=q.i,m=copier(modeles[i%modeles.length]),w=new THREE.Group(),os={};
+  const i=q.i,theo=typeof folk!=='undefined'&&folk.some(f=>f.g===q.g&&f.name.startsWith('Théo')),
+    m=copier(modeles[theo?3:i%modeles.length]), /* Théo : hab3.glb, un garçon */
+    w=new THREE.Group(),os={};
   m.traverse(n=>{
     const r=n.name.match(/^J_Bip_([LR])_(UpperLeg|LowerLeg|Foot|UpperArm|LowerArm)$/);if(r)os[r[1]+r[2]]=n;
     const c=n.name.match(/^J_Bip_C_(Hips|Spine)$/);if(c)os[c[1]]=n;
