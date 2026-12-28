@@ -34,10 +34,34 @@ const s=new V(),wp=new V();document.head.insertAdjacentHTML('beforeend','<style>
  for(const o of loin){o.visible=o.position.distanceTo(hero.position)<160;if(o.userData.nouveau&&o.visible&&window.remplacerPNJ){o.userData.nouveau=false;window.remplacerPNJ(o,true)}}
  om.forEach((m,i)=>{if(m.visible&&hero.position.distanceTo(m.position)<4){m.visible=false;pris.push(i);try{localStorage.setItem('orbes',JSON.stringify(pris))}catch(e){}say('Orbe trouvé '+pris.length+'/7')}})})();
 
-const pose=(n,x,z,o={})=>L_.load('models/plus/'+n+'.glb',f=>{const m=f.scene;let b=new THREE.Box3().setFromObject(m);const d=b.getSize(new V()),k=o.h?o.h/d.y:(o.k||1.4);m.scale.setScalar(k);const g=new THREE.Group();m.position.set(-(b.min.x+b.max.x)/2*k,-b.min.y*k,-(b.min.z+b.max.z)/2*k);g.add(m);g.position.set(x,Math.max(H(x,z),SEA)+.15,z);g.rotation.y=o.a??Math.atan2(-x,-z);scene.add(g);loin.push(g)},undefined,e=>console.warn(n,e));
+const occ=[[0,0,13],[0,56,8],[0,34,11]];
+/* cherche un emplacement libre et plat près de (x,z), pour éviter les chevauchements et les maisons dans le vide */
+function place(x,z,r){for(let d=0;d<90;d+=3)for(let a=0;a<6.28;a+=d?Math.max(.2,4/d):7){const X=x+Math.cos(a)*d,Z=z+Math.sin(a)*d,h=[[0,0],[r,0],[-r,0],[0,r],[0,-r]].map(([i,j])=>H(X+i,Z+j));
+ if(Math.min(...h)<SEA+.8||Math.max(...h)-Math.min(...h)>1.6||Math.hypot(X,Z-9)<r+9)continue;
+ if(occ.some(([u,v,w])=>Math.hypot(X-u,Z-v)<r+w)||(window.boites||[]).some(q=>Math.hypot(X-q.x,Z-q.z)<r+Math.max(q.w,q.d)))continue;return[X,Math.min(...h),Z]}return null}
+let file=new Promise(ok=>setTimeout(ok,6000));
+const pose=(n,x,z,o={})=>{const charge=new Promise(ok=>L_.load('models/plus/'+n+'.glb',ok,undefined,e=>{console.warn(n,e);ok(null)}));
+ file=Promise.all([charge,file]).then(([f])=>{if(!f)return;const m=f.scene,b=new THREE.Box3().setFromObject(m),d=b.getSize(new V()),k=o.h?o.h/d.y:(o.k||1.4);m.scale.setScalar(k);
+  const g=new THREE.Group();m.position.set(-(b.min.x+b.max.x)/2*k,-b.min.y*k,-(b.min.z+b.max.z)/2*k);g.add(m);const w=d.x*k/2,p=d.z*k/2,r=Math.min(14,Math.max(w,p));
+  let q=[x,Math.max(H(x,z),SEA),z];const grand=r>2.2&&n!=='plage';if(grand){q=place(x,z,r);if(!q)return;occ.push([q[0],q[2],r])}
+  g.position.set(q[0],q[1]+.05,q[2]);const vers=Math.atan2(-q[0],-q[2]);g.rotation.y=o.a??vers;if(grand&&d.y*k>3)(window.boites=window.boites||[]).push({x:q[0],z:q[2],a:g.rotation.y,w:w*.85,d:p*.85});scene.add(g);loin.push(g)})};
+/* festivaliers en kimono : danse en rond autour du sapin et passants */
+L_.load('models/plus/kimono.glb',f=>{const b=new THREE.Box3().setFromObject(f.scene),d=b.getSize(new V()),k=2.25/d.y,danse=[],peau=new THREE.MeshStandardMaterial({color:0xffd9c0,roughness:.6});
+ const teintes=[0xffffff,0xffb0c8,0xb8ffd0,0xffe0a0,0xd0b8ff,0xa8d8ff],poil=[0x1c1418,0x4a2a18,0x2a1a3e,0x6a3a20];
+ for(let i=0;i<16;i++){const g=new THREE.Group(),m=f.scene.clone(true);m.scale.setScalar(k);m.position.set(-(b.min.x+b.max.x)/2*k,-b.min.y*k,-(b.min.z+b.max.z)/2*k);
+  m.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.multiply(new THREE.Color(teintes[i%6]))}});g.add(m);
+  const tete=new THREE.Mesh(new THREE.SphereGeometry(.17,20,16),peau);tete.position.y=2.34;g.add(tete);
+  const h=new THREE.MeshStandardMaterial({color:poil[i%4],roughness:.5}),c=new THREE.Mesh(new THREE.SphereGeometry(.195,20,14,0,6.29,0,1.75),h);c.position.set(0,2.37,-.025);c.rotation.x=-.5;g.add(c);
+  const ch=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),h);ch.position.set(0,2.5,-.13);g.add(ch);
+  for(const s of[-1,1]){const oeil=new THREE.Mesh(new THREE.SphereGeometry(.022,8,6),new THREE.MeshBasicMaterial({color:0x201018}));oeil.position.set(s*.06,2.35,.16);g.add(oeil)}
+  scene.add(g);danse.push(g)}
+ (function bal(now){requestAnimationFrame(bal);const t=(now||0)/1000;danse.forEach((g,i)=>{const rond=i<10,a=i*(rond?.628:1.05)+t*(rond?.18:.04),r=rond?8:20+i%3*3,x=Math.cos(a)*r,z=(rond?34:28)+Math.sin(a)*r;
+  g.visible=Math.hypot(x-hero.position.x,z-hero.position.z)<110;g.position.set(x,H(x,z)+.05+Math.abs(Math.sin(t*3+i))*.08,z);g.rotation.y=rond?Math.atan2(-x,34-z)+Math.sin(t*2+i)*.6:-a;g.rotation.z=Math.sin(t*3+i)*.05})})()});
+/* toutes les armes sont disponibles dans la barre */
+WEAPONS.forEach((w,i)=>{if(!save.weapons.includes(i))save.weapons.push(i)});persist();apply();
 [0,1,2,3,4,5,6,7].forEach(i=>{const a=i*.785+.4,r=i%2?42:63;pose('s'+i,Math.cos(a)*r,Math.sin(a)*r)});
 pose('s1',-488,360);pose('s0',470,320);pose('s0',-480,-330);pose('s3',480,-250);pose('village',-420,-60,{k:1.4,a:0});
-pose('house',190,170,{h:9});pose('house',-210,80,{h:9});pose('samurai',8,-12,{h:2.5});pose('kimono',-9,-11,{h:2.4});pose('masque',0,-16,{h:1.5});pose('plage',455,-250,{h:6});
+pose('house',190,170,{h:9});pose('house',-210,80,{h:9});pose('samurai',8,-12,{h:2.5});pose('masque',0,-16,{h:1.5});pose('plage',455,-250,{h:6});
 for(let i=0;i<14;i++){const a=i*.449;pose('sakura',Math.cos(a)*26,Math.sin(a)*26,{h:6})}
 /* katana à la place de la première épée */
 L_.load('models/plus/katana.glb',f=>{const m=f.scene,d=new THREE.Box3().setFromObject(m).getSize(new V()),g=new THREE.Group();g.add(m);if(d.x>=d.y&&d.x>=d.z)m.rotation.z=Math.PI/2;else if(d.z>d.y)m.rotation.x=-Math.PI/2;g.scale.setScalar(1.6/Math.max(d.x,d.y,d.z));const c=new THREE.Box3().setFromObject(g).getCenter(new V());g.position.set(-c.x,.6-c.y,-c.z);const w=WEAPONS[0];w.m.children.forEach(o=>o.visible=false);w.m.add(g);w.n='Katana'});
