@@ -5,7 +5,17 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 #cine{position:absolute;inset:0;z-index:6;pointer-events:auto;cursor:pointer}
 #cine .bar{position:absolute;left:0;right:0;height:9%;background:#000;animation:barIn .5s ease}
 #cine .top{top:0}#cine .bot{bottom:0}
+#cine .vignette{position:absolute;inset:8% 0;background:radial-gradient(ellipse at center,transparent 42%,#05030d66 100%);pointer-events:none;animation:vignetteIn .8s ease both}
+#cine .shot{position:absolute;top:calc(9% + 10px);left:18px;color:#fff9;font:700 .62rem Nunito,sans-serif;letter-spacing:.22em;text-transform:uppercase;text-shadow:0 2px 8px #000;transition:opacity .25s}
+#cine .impact{position:absolute;inset:8% 0;pointer-events:none;background:radial-gradient(ellipse at center,#fff8 0%,#fff0 55%);opacity:0}
+#cine .impact.on{animation:impactFlash .42s ease-out}
+#dlg{backdrop-filter:blur(12px);box-shadow:0 12px 50px #0008;animation:dlgRise .42s cubic-bezier(.2,.8,.2,1) both}
+#dlg b{letter-spacing:.04em}
+#dlg p{line-height:1.55}
 @keyframes barIn{from{height:0}}
+@keyframes vignetteIn{from{opacity:0}to{opacity:1}}
+@keyframes dlgRise{from{opacity:0;transform:translate(-50%,18px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes impactFlash{0%{opacity:.7}100%{opacity:0}}
 #dlg{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(9% + 12px);width:min(720px,calc(100% - 24px));box-sizing:border-box;background:linear-gradient(#14163ae8,#0b0c24f2);border:1px solid #ffd27a88;border-radius:14px;padding:14px 18px}
 #dlg b{font:700 1.15rem Cinzel,serif;color:var(--gold);display:block}
 #dlg p{margin:6px 0 0;color:var(--text);font-size:1rem;min-height:3em}
@@ -28,14 +38,6 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 #credits h2{font-size:.9rem;margin-top:60px}#credits strong{display:block;font:700 1.7rem Cinzel,serif;color:var(--gold)}
 #credits button{position:absolute;right:12px;bottom:12px}
 #game.incine #hud>*{visibility:hidden}
-#act-cine{position:absolute;inset:0;z-index:8;pointer-events:none;color:#fff;overflow:hidden;background:linear-gradient(180deg,#05071488 0%,transparent 34%,transparent 62%,#050714b8 100%)}
-#act-cine .cine-kicker{position:absolute;top:13%;left:7%;font:700 .78rem Cinzel,serif;letter-spacing:.34em;text-transform:uppercase;color:#ffd98b;text-shadow:0 2px 12px #000}
-#act-cine .cine-caption{position:absolute;left:7%;right:7%;bottom:15%;font:600 clamp(1.05rem,2.4vw,1.8rem) Cinzel,serif;line-height:1.45;text-shadow:0 3px 14px #000;max-width:980px;opacity:0;transform:translateY(12px);transition:opacity .55s,transform .55s}
-#act-cine .cine-caption.on{opacity:1;transform:none}
-#act-cine .cine-progress{position:absolute;left:7%;right:7%;bottom:8%;height:2px;background:#ffffff35}
-#act-cine .cine-progress i{display:block;width:0;height:100%;background:#ffd27a;box-shadow:0 0 12px #ffd27a}
-#act-cine .cine-skip{position:absolute;right:5%;top:12%;pointer-events:auto;background:#11182acc;border:1px solid #ffffff66;color:white;border-radius:20px;padding:8px 15px}
-#act-cine:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 48%,#0005 100%)}
 #powers{display:grid;grid-template-columns:repeat(3,58px)}
 #menu #storyBtn{width:100%;margin-top:16px;font:700 1.25rem Cinzel,serif;padding:14px;background:linear-gradient(90deg,#8a4fe0,#ff6fa8)}
 @media(max-width:700px){#quest{top:auto;bottom:250px;max-width:70%}#bossbar{top:200px;width:70%}}
@@ -86,13 +88,13 @@ const CAST={
   rhea:{n:'Rhéa, renarde des cendres',pitch:1.2,look:[1,2,1,-1,2],iris:'#d9901c',at:[494,330]}};
 for(const k in CAST){const c=CAST[k];if(k==='hero')continue;
   c.faces=makeFaces(c.iris);const g=avatar(c.look);
-  const body_=g.children[0];body_.rotation.set(0,0,0);body_.position.set(0,0,0);
+  const body_=g.children[0];body_.rotation.set(0,0,0);body_.position.set(0,0,0);c.body=body_;
   c.mat=new THREE.MeshBasicMaterial({map:c.faces.base,toneMapped:false,color:0xeeeeee});
   g.traverse(o=>{if(o.isMesh&&o.material===faceM)o.material=c.mat});
   for(const n of['head','armL','armR','legL','legR']){c[n]=g.getObjectByName(n);if(n!=='head')c[n].rotation.x=0}
   g.position.set(c.at[0],H(...c.at),c.at[1]);c.g=g}
 apply();
-for(const k of['head','armL','armR'])CAST.hero[k]={head,armL,armR}[k];
+for(const k of['head','armL','armR'])CAST.hero[k]={head,armL,armR}[k];CAST.hero.body=body;
 
 /* ---------- script ---------- */
 const L=(who,text)=>[who,text];
@@ -127,51 +129,6 @@ const ACTS=[
 /* ---------- cinématiques ---------- */
 let cine=null,banner=null;
 function titleCard(sub,title,then){if(banner)banner.remove();banner=gEl('div',{id:'card',className:'on'});gEl('div',{textContent:sub},banner);gEl('h1',{textContent:title},banner);sfx('victory');const c=banner;setTimeout(()=>{c.remove();if(then&&story.on)then()},3500)}
-
-/* ---------- cinématiques d'acte : séquences 3D temps réel de 30 secondes ---------- */
-const ACT_CINEMAS=[
- {region:[0,0],guardian:'elya',shots:[
-  ['AETHERIA','Depuis mille ans, le soleil refuse de se coucher.'],['HIKARI','Au pied de l’autel, une Veilleuse ouvre les yeux.'],['LE PREMIER SIGNE','Une fissure traverse le ciel. Les ombres gagnent les ruelles.'],['LE SERMENT','Lyséa comprend que l’héritage de sa mère lui appartient désormais.'],['ACTE I','La nuit qui frappe à la porte']]},
- {region:[-500,-338],guardian:'kaela',shots:[
-  ['YUKIHANA','Au nord, la neige recouvre les chemins et les souvenirs.'],['LE COL DE GIVRE','Une chaîne ancienne pulse sous la glace.'],['HRIMNIR','Le colosse veille sur le sceau, prisonnier de sa propre douleur.'],['LE DOUTE','Lyséa découvre qu’un sceau peut aussi être une prison.'],['ACTE II','Le premier mensonge']]},
- {region:[500,-278],guardian:'ondine',shots:[
-  ['ASAHI','Le grand lac garde le souvenir d’un monde qui savait dormir.'],['LE CHANT','Sous la surface, une mélodie ancienne remonte des profondeurs.'],['LE LÉVIATHAN','Une ombre immense s’éveille dans les eaux bleues.'],['LA COMPASSION','Lyséa choisit d’apaiser plutôt que de détruire.'],['ACTE III','La berceuse oubliée']]},
- {region:[-488,378],guardian:'nyx',shots:[
-  ['MIDORI','Dans la forêt, les racines conservent ce que les hommes ont oublié.'],['LES SOUVENIRS','Des spores lumineuses révèlent la dernière parole d’Aline.'],['LA VÉRITÉ','Noctharion n’a jamais été le monstre des légendes.'],['LE CHOIX','Lyséa comprend que réparer les chaînes serait une erreur.'],['ACTE IV','Ce que cachent les racines']]},
- {region:[488,333],guardian:'rhea',shots:[
-  ['ENKAZAN','Le volcan gronde autour de la dernière chaîne.'],['IGNAR','Le gardien de braise obéit encore à un ordre oublié.'],['LA DERNIÈRE CHAÎNE','La lave éclaire le bouclier caché dans son cœur.'],['LE DÉPART','La citadelle s’ouvre. Le dernier voyage commence.'],['ACTE V','La dernière chaîne']]},
- {region:[0,-620],guardian:'elya',shots:[
-  ['LA CITADELLE','Au-delà des nuages, la forteresse attend la Veilleuse.'],['MILLE ANS','Noctharion n’a connu ni repos, ni nuit, ni pardon.'],['LE GARDIEN','La colère du dieu enchaîné fait trembler les pierres.'],['LE DERNIER CHOIX','Lyséa ne vient pas vaincre la nuit. Elle vient l’écouter.'],['ACTE FINAL','La paix de la nuit']]}
-];
-let actCine=null;
-const smoothC=t=>t*t*(3-2*t);
-function playActCinematic(index,done){
-  const data=ACT_CINEMAS[index]||ACT_CINEMAS[0],root=gEl('div',{id:'act-cine'}),kick=gEl('div',{className:'cine-kicker',textContent:'AETHERIA  ·  CHRONIQUES DES VEILLEUSES'},root),caption=gEl('div',{className:'cine-caption'},root),progress=gEl('div',{className:'cine-progress'},root),fill=gEl('i',{},progress),skip=gEl('button',{className:'cine-skip',textContent:'Passer  ›'},root);
-  const koriBoneNames=['J_Bip_C_Head','J_Bip_L_UpperArm','J_Bip_R_UpperArm','J_Bip_L_ForeArm','J_Bip_R_ForeArm'];
-  const old={cam:cam.position.clone(),q:cam.quaternion.clone(),fov:cam.fov,hero:hero.position.clone(),heroR:hero.rotation.y,kori:CAST.kori?.g.position.clone(),koriR:CAST.kori?.g.rotation.y,koriBones:koriBoneNames.map(n=>{const b=CAST.kori?.g.getObjectByName(n);return b?{name:n,rotation:b.rotation.clone()}:null}).filter(Boolean),guardian:CAST[data.guardian]?.g.position.clone(),guardianR:CAST[data.guardian]?.g.rotation.y};
-  const [x,z]=data.region,ground=H(x,z),actors=[hero];
-  hero.position.set(x,ground,z+9);hero.rotation.y=0;
-  if(CAST.kori){CAST.kori.g.visible=true;CAST.kori.g.position.set(x+2.2,H(x+2.2,z+11),z+11);CAST.kori.g.rotation.y=Math.PI;actors.push(CAST.kori.g)}
-  const guard=CAST[data.guardian];if(guard){guard.g.visible=true;guard.g.position.set(x-3.2,H(x-3.2,z+7),z+7);guard.g.rotation.y=0;actors.push(guard.g)}
-  if(flying)toggleDragon();freeze(true);
-  const shots=data.shots.map((q,i)=>({label:q[0],line:q[1],cx:x+[0,22,-18,12,0][i],cz:z+[42,24,10,-16,-34][i],cy:ground+[26,20,13,9,16][i],tx:x+[0,0,0,0,0][i],tz:z+[0,4,8,7,0][i],ty:ground+[4,3,2,2,5][i]}));
-  actCine={root,caption,kick,fill,skip,started:performance.now(),duration:30000,shots,old,actors,guardKey:data.guardian,done,shot:-1,ended:false};
-  const finish=()=>{if(!actCine||actCine.ended)return;const d=actCine;d.ended=true;actCine=null;d.root.remove();cam.position.copy(d.old.cam);cam.quaternion.copy(d.old.q);cam.fov=d.old.fov;cam.updateProjectionMatrix();hero.position.copy(d.old.hero);hero.rotation.y=d.old.heroR;if(CAST.kori&&d.old.kori){CAST.kori.g.position.copy(d.old.kori);CAST.kori.g.rotation.y=d.old.koriR;for(const b of d.old.koriBones){const bone=CAST.kori.g.getObjectByName(b.name);if(bone)bone.rotation.copy(b.rotation)}}if(guard&&d.old.guardian){guard.g.position.copy(d.old.guardian);guard.g.rotation.y=d.old.guardianR}freeze(false);yaw=Math.PI;if(d.done&&story.on)d.done()};
-  const keyHandler=e=>{if(actCine&&(e.code==='Escape'||e.code==='Space'||e.code==='Enter')){e.preventDefault();finish()}};
-  actCine.finish=()=>{removeEventListener('keydown',keyHandler);finish()};skip.onclick=actCine.finish;addEventListener('keydown',keyHandler);
-  sfx('portal');
-}
-function actCinematicTick(){const d=actCine;if(!d)return;const elapsed=Math.min(d.duration,performance.now()-d.started),shotIndex=Math.min(4,Math.floor(elapsed/6000)),local=(elapsed-shotIndex*6000)/6000,q=d.shots[shotIndex];
-  if(shotIndex!==d.shot){d.shot=shotIndex;d.caption.classList.remove('on');d.kick.textContent=q.label;d.caption.textContent=q.line;requestAnimationFrame(()=>d.caption.classList.add('on'));sfx('victory');
-    const pos=new THREE.Vector3(q.tx, q.ty+1.5,q.tz);if(window.spark&&shotIndex>0)spark(pos,([0xffd27a,0x8fe0ff,0x40d0ff,0xb060ff,0xff6a20,0xb050ff][story.a]||0xffd27a),24,5,.65,2)}
-  const next=d.shots[Math.min(4,shotIndex+1)],u=smoothC(local),cx=THREE.MathUtils.lerp(q.cx,next.cx,u),cy=THREE.MathUtils.lerp(q.cy,next.cy,u),cz=THREE.MathUtils.lerp(q.cz,next.cz,u),tx=THREE.MathUtils.lerp(q.tx,next.tx,u),ty=THREE.MathUtils.lerp(q.ty,next.ty,u),tz=THREE.MathUtils.lerp(q.tz,next.tz,u);
-  cam.position.set(cx,cy,cz);cam.lookAt(tx,ty,tz);cam.fov=THREE.MathUtils.lerp(48,38,Math.min(1,elapsed/12000));cam.updateProjectionMatrix();
-  const pulse=Math.sin(elapsed/1000*2.2);hero.position.y=H(hero.position.x,hero.position.z)+Math.abs(pulse)*.035;hero.rotation.y=Math.sin(elapsed/1000*.35)*.12;
-  const h=CAST.hero;if(h.head)h.head.rotation.z=Math.sin(elapsed/1000*.9)*.025;if(h.armR)h.armR.rotation.x=-.08+Math.sin(elapsed/1000*1.25)*.045;if(h.armL)h.armL.rotation.x=.04+Math.sin(elapsed/1000*1.1+1)*.04;
-  if(CAST.kori){const k=CAST.kori;k.g.rotation.y=Math.PI+Math.sin(elapsed/1000*.45)*.08;const kh=k.g.getObjectByName('J_Bip_C_Head'),kl=k.g.getObjectByName('J_Bip_L_UpperArm'),kr=k.g.getObjectByName('J_Bip_R_UpperArm');if(kh)kh.rotation.z=Math.sin(elapsed/1000*1.1)*.025;if(kl)kl.rotation.x=Math.sin(elapsed/1000*1.25)*.035;if(kr)kr.rotation.x=-.10+Math.sin(elapsed/1000*1.4)*.07;if(!kh&&k.head)k.head.rotation.z=Math.sin(elapsed/1000*1.1)*.035}
-  if(guard){const g=CAST[d.guardKey];if(g?.head)g.head.rotation.x=Math.sin(elapsed/1000*1.5)*.035}
-  d.fill.style.width=(elapsed/d.duration*100)+'%';if(elapsed>=d.duration)d.finish();
-}
 function voice(who,text){if(window.speak)speak(who,text,`a${story.a+1}s${story.s+1}l${cine.i+1}`,CAST[who].pitch)}
 function freeze(on){window.cine=on;$('game').classList.toggle('incine',on);for(const k in keys)keys[k]=0;joy.x=joy.y=0;
   if(on){for(const b of foes.splice(0)){scene.remove(b.m)}}}
@@ -182,16 +139,17 @@ function dialogue(npc,lines,done){
   freeze(true);
   CAST.hero.faces=makeFaces((EYES[look.eyes]||EYES[0])[1]);faceM.map=CAST.hero.faces.base;
   const root=gEl('div',{id:'cine'});gEl('div',{className:'bar top'},root);gEl('div',{className:'bar bot'},root);
+  gEl('div',{className:'vignette'},root);const shot=gEl('div',{className:'shot',textContent:'PLAN D’ENSEMBLE'},root);const impact=gEl('div',{className:'impact'},root);
   const box_=gEl('div',{id:'dlg'},root),name=gEl('b',{},box_),text=gEl('p',{},box_);gEl('small',{textContent:'Touche l\'écran, Espace ou Entrée pour continuer'},box_);
   const skip=gEl('button',{id:'skip',textContent:'Passer'},root);
-  cine={npc,lines,i:-1,n:0,t:0,root,name,text,done};
+  cine={npc,lines,i:-1,n:0,t:0,root,name,text,shot,impact,done,shotNo:0,camLook:new THREE.Vector3(),camReady:false,baseFov:cam.fov};
   cine.next=()=>{if(!cine)return;const d=cine;
     if(d.i>=0&&d.n<d.lines[d.i][1].length){d.n=d.lines[d.i][1].length;return}
     if(++d.i>=d.lines.length)return endDialogue();
-    const[who,line]=d.lines[d.i];d.n=0;d.t=0;d.name.textContent=CAST[who].n;d.text.textContent='';voice(who,line)};
+    const[who,line]=d.lines[d.i];d.n=0;d.t=0;d.name.textContent=CAST[who].n;d.text.textContent='';d.shotNo=d.i%5;d.shot.textContent=['PLAN D’ENSEMBLE','GROS PLAN','PLAN RÉACTION','PLAN ÉMOTION','CHAMP / CONTRECHAMP'][d.shotNo];d.impact.classList.remove('on');if(/[!?…]/.test(line)){void d.impact.offsetWidth;d.impact.classList.add('on')}voice(who,line)};
   root.onclick=()=>cine&&cine.next();skip.onclick=e=>{e.stopPropagation();endDialogue()};
   cine.next()}
-function endDialogue(){if(!cine)return;const d=cine;cine=null;d.root.remove();if(window.hush)hush();
+function endDialogue(){if(!cine)return;const d=cine;cine=null;d.root.remove();cam.fov=d.baseFov;cam.updateProjectionMatrix();if(window.hush)hush();
   faceM.map=faceT;CAST[d.npc].mat.map=CAST[d.npc].faces.base;freeze(false);yaw=Math.PI;d.done()}
 addEventListener('keydown',e=>{if(cine&&(e.code==='Space'||e.code==='Enter')){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)cine.next()}},true);
 const camT=new THREE.Vector3(),look_=new THREE.Vector3();
@@ -199,17 +157,42 @@ function dialogueTick(dt){const d=cine,[who,line]=d.lines[d.i];d.t+=dt;d.n=Math.
   const c=CAST[d.npc],npcPos=c.g.position,hp_=hero.position;
   const remote=who!=='hero'&&who!==d.npc,speaker=who==='hero'?hp_:npcPos,other=who==='hero'?npcPos:hp_;
   const dir=other.clone().sub(speaker).setY(0).normalize(),side=new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar(who==='hero'?-1:1);
-  const wide=d.i===0,dist=wide?5.5:remote?3.6:2.5-Math.min(.35,d.t*.06);
-  camT.copy(speaker).addScaledVector(dir,dist).addScaledVector(side,wide?3:.95);camT.y=speaker.y+(wide?3:2.45);
-  cam.position.copy(camT);look_.copy(speaker);look_.y+=wide?1.7:2.12;cam.lookAt(look_);
-  const narrow=$('game').clientWidth<700;cam.fov=narrow?58:40;cam.clearViewOffset();cam.updateProjectionMatrix();
-  /* lèvres, clignements, gestes */
-  const talking=d.n<line.length;
+  /* Réalisation façon épisode d'anime : plan large, gros plan, réaction et contrechamp. */
+  const shot=d.shotNo||0,react=d.n>=line.length&&d.t>.35&&d.i%3===2,target=react?other:speaker;
+  const wide=shot===0,close=shot===1||shot===3,reverse=shot===2||react;
+  const viewDir=reverse?dir.clone().negate():dir;
+  const dist=wide?6.2:close?1.85:remote?3.5:2.7;
+  const lateral=wide?2.7:close ? .48 : reverse ? -.75 : 1.05;
+  camT.copy(target).addScaledVector(viewDir,dist).addScaledVector(side,lateral);camT.y=target.y+(wide?3.05:close?2.15:2.55)+(shot===3?-.12:0);
+  const smooth=1-Math.exp(-dt*(d.camReady?3.8:9));if(!d.camReady){cam.position.copy(camT);d.camReady=true}else cam.position.lerp(camT,smooth);
+  look_.copy(target);look_.y+=wide?1.65:close?2.0:2.12;if(d.t<dt*1.5)d.camLook.copy(look_);else d.camLook.lerp(look_,smooth);cam.lookAt(d.camLook);
+  const narrow=$('game').clientWidth<700;cam.fov=(narrow?58:40)+(wide?4:close?-5:0);cam.clearViewOffset();cam.updateProjectionMatrix();
+  /* Acting anime : lèvres, clignements, regards, respirations et gestes synchronisés à la phrase. */
+  const talking=d.n<line.length,elapsed=d.t,emph=/[!?…]/.test(line),question=/\?/.test(line),soft=/merci|aime|pardon|peur|souvenir|ensemble|promis/i.test(line),angry=/jamais|non\b|recule|brûler|ordre|détruire/i.test(line);
+  const pulse=Math.sin(elapsed*(soft?3.1:angry?8.2:5.2)),beat=Math.max(0,Math.sin(elapsed*(emph?7.4:5.4)));
   for(const key of['hero',d.npc]){const a=CAST[key],speaking=key===who&&talking,m=key==='hero'?faceM:a.mat;
-    m.map=(time+(key==='hero'?1.7:0))%3.6<.13?a.faces.blink:speaking&&Math.sin(time*17)+Math.sin(time*29)>.1?a.faces.open:a.faces.base;
-    const k=Math.min(1,dt*7),on=key===who?1:0;
-    a.head.rotation.x+=((speaking?Math.sin(time*5)*.05:0)-a.head.rotation.x)*k;a.head.rotation.z+=((on?Math.sin(time*1.3)*.07:.03)-a.head.rotation.z)*k;
-    a.armR.rotation.x+=((on?-.55-Math.sin(time*2.4)*.22:0)-a.armR.rotation.x)*k;a.armL.rotation.x+=((on&&line.includes('!')?-.9:0)-a.armL.rotation.x)*k}}
+    if(!a._actingBase)a._actingBase={headX:a.head.rotation.x,headY:a.head.rotation.y,headZ:a.head.rotation.z,rx:a.armR.rotation.x,rz:a.armR.rotation.z,lx:a.armL.rotation.x,lz:a.armL.rotation.z,bodyX:a.body?.rotation.x||0,bodyY:a.body?.rotation.y||0,bodyZ:a.body?.rotation.z||0};
+    const b=a._actingBase,k=1-Math.exp(-dt*10),on=key===who?1:0;
+    const blink=(time+(key==='hero'?1.7:0))%3.6<.13;
+    m.map=blink?a.faces.blink:speaking&&Math.sin(time*17)+Math.sin(time*29)>.1?a.faces.open:a.faces.base;
+    const nod=speaking?(Math.sin(elapsed*(angry?8:6))*.035+(emph?beat*.055:0)):Math.sin(time*1.1+(key==='hero'?0:1))*.012;
+    const tilt=speaking?(soft?-.075:question?.055:angry?-.035:.025)+Math.sin(elapsed*2.1)*.025:Math.sin(time*.7+(key==='hero'?1:0))*.018;
+    const gazeY=speaking?(question?.08:Math.sin(elapsed*1.7)*.035):Math.sin(time*.55+(key==='hero'?0:2))*.025;
+    a.head.rotation.x+=(b.headX+nod-a.head.rotation.x)*k;
+    a.head.rotation.y+=(b.headY+gazeY-a.head.rotation.y)*k;
+    a.head.rotation.z+=(b.headZ+tilt-a.head.rotation.z)*k;
+    /* Le bras droit accompagne les phrases ; le gauche réagit aux mots forts. */
+    const reach=speaking?(soft?.22:angry?.48:.36):0;
+    const rightX=b.rx-(speaking?reach+beat*(emph?.16:.07):0);
+    const rightZ=b.rz+(speaking?(.10+Math.sin(elapsed*2.4)*.08)*(soft?-.7:1):0);
+    const leftX=b.lx-(speaking&&emph?beat*.3:0);
+    const leftZ=b.lz+(speaking&&question?-.12:0);
+    a.armR.rotation.x+=(rightX-a.armR.rotation.x)*k;a.armR.rotation.z+=(rightZ-a.armR.rotation.z)*k;
+    a.armL.rotation.x+=(leftX-a.armL.rotation.x)*k;a.armL.rotation.z+=(leftZ-a.armL.rotation.z)*k;
+    if(a.body){a.body.rotation.x+=(b.bodyX+(speaking?Math.sin(elapsed*2.5)*.018:0)-a.body.rotation.x)*k;
+      a.body.rotation.y+=(b.bodyY+(speaking?Math.sin(elapsed*1.8)*.025:0)-a.body.rotation.y)*k;
+      a.body.rotation.z+=(b.bodyZ+(speaking?Math.sin(elapsed*2.2)*.012:0)-a.body.rotation.z)*k}
+  }}
 
 /* ---------- ennemis de l'histoire ---------- */
 function removeEnemy(o){scene.remove(o.m);const i=slimes.indexOf(o);if(i>=0)slimes.splice(i,1)}
@@ -343,12 +326,12 @@ function nextStep(){const act=ACTS[story.a];story.s++;
     reward(5,150);story.a++;story.s=0;hp=maxHp();
     if(story.a<ACTS.length){saveStory();showAct();return}}
   saveStory();enterStep()}
-function showAct(){const act=ACTS[story.a];clearStory();playActCinematic(story.a,()=>titleCard(act.t,act.n,()=>{freeze(false);enterStep()}))}
+function showAct(){const act=ACTS[story.a];clearStory();freeze(true);titleCard(act.t,act.n,()=>{freeze(false);enterStep()})}
 function storyStart(fresh){
   if(fresh||story.a>=ACTS.length){story.a=0;story.s=0;saveStory()}
   initAudio();start(true);story.on=true;hp=maxHp();hero.position.set(0,H(0,3),3);yaw=Math.PI;
   if(!story.s)showAct();else{enterStep();say('Reprise de l\'aventure. Suis la lumière dorée.')}}
-function storyStop(){story.on=false;clearStory();if(actCine)actCine.finish();if(cine){const d=cine;cine=null;d.root.remove();faceM.map=faceT}freeze(false);if(banner)banner.remove();if(window.hush)hush();marker.visible=false;quest.hidden=bossbar.hidden=true}
+function storyStop(){story.on=false;clearStory();if(cine){const d=cine;cine=null;d.root.remove();faceM.map=faceT}freeze(false);if(banner)banner.remove();if(window.hush)hush();marker.visible=false;quest.hidden=bossbar.hidden=true}
 window.onDefeat=()=>{const o=story.boss;if(!story.on||!o)return;o.hp=o.max;o.acd=3;for(const w of waves.splice(0))scene.remove(w.m);for(const w of meteors.splice(0))scene.remove(w.m,w.rock);
   const z=o.z+(o.titan?62:30);hero.position.set(o.x,H(o.x,z),z);yaw=Math.PI;say(`${o.name} t'a vaincue. Relève-toi !`)};
 
@@ -373,7 +356,6 @@ function credits(){freeze(true);const root=gEl('div',{id:'credits'}),roll=gEl('d
 /* ---------- boucle ---------- */
 function storyTick(dt){
   const p=hero.position;
-  if(actCine){actCinematicTick();return}
   if(playing&&!flying&&!window.cine){window.mursSolides?.(p);}
   if(playing&&!flying&&!window.cine)for(const[x,z,r]of colliders){const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);if(d<r&&d>.01&&p.y<H(x,z)+8){p.x=x+dx/d*r;p.z=z+dz/d*r}}
   for(const k in CAST){const c=CAST[k];if(k==='hero'||cine&&cine.npc===k)continue;const d=Math.hypot(c.at[0]-p.x,c.at[1]-p.z);c.g.visible=d<250;
