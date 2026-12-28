@@ -311,7 +311,7 @@ function syllables(text,pitch){const n=Math.min(22,Math.ceil(text.length/5));for
   tone(f,.14,{type:'sine',to:f*end,vol:.07,attack:.03});tone(f*2,.1,{type:'triangle',to:f*2*end,vol:.018,attack:.03})},i*105))}
 function speak(who,text,id,pitch){hush();if(look.voice===2||look.fx)return;
   if(look.voice===1){try{const fr=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('fr')),u=new SpeechSynthesisUtterance(text);u.voice=fr.find(v=>/natural|neural|premium|enhanced|online|google/i.test(v.name))||fr[0]||null;u.lang='fr-FR';u.pitch=pitch;speechSynthesis.speak(u)}catch(e){}return}
-  const a=new Audio(`voix/${id}.mp3`);voiceFile=a;a.play().then(()=>{},()=>{if(voiceFile===a){voiceFile=null;syllables(text,pitch)}})}
+  const a=new Audio(`voix/jp/${[...text].reduce((h,c)=>h+c.charCodeAt(0),0)%40}.mp3`);a.preservesPitch=false;a.playbackRate=pitch<1?.82:1;voiceFile=a;a.play().then(()=>{},()=>{if(voiceFile===a){voiceFile=null;syllables(text,pitch)}})}
 function growl(base,dur,talking){if(!AC||AC.state!=='running'||look.fx)return;const t=AC.currentTime,out=AC.createGain(),f=AC.createBiquadFilter(),lfo=AC.createOscillator(),depth=AC.createGain();
   f.type='lowpass';f.Q.value=9;f.frequency.value=420;lfo.frequency.value=talking?6.5:17;depth.gain.value=talking?330:180;lfo.connect(depth);depth.connect(f.frequency);
   out.gain.setValueAtTime(.0001,t);out.gain.exponentialRampToValueAtTime(.42,t+.18);out.gain.exponentialRampToValueAtTime(.0001,t+dur);f.connect(out);out.connect(fxBus);

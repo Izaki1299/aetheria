@@ -827,7 +827,7 @@ function loop(now){
     const l=Math.hypot(f,s);
     if(l>.1){if(l>1){f/=l;s/=l}
       const dx=Math.sin(yaw)*f-Math.cos(yaw)*s,dz=Math.cos(yaw)*f+Math.sin(yaw)*s;
-      const sp=flying?38:(keys.ShiftLeft||keys.ShiftRight||Math.hypot(joy.x,joy.y)>.97?18:9)*(swim?.5*(1+.3*lv('sirene')):1+.1*lv('vent'));const nx=Math.max(-LIMIT,Math.min(LIMIT,p.x+dx*sp*dt)),nz=Math.max(-LIMIT,Math.min(LIMIT,p.z+dz*sp*dt));
+      const sp=flying?26:(keys.ShiftLeft||keys.ShiftRight||Math.hypot(joy.x,joy.y)>.97?10:5.5)*(swim?.5*(1+.3*lv('sirene')):1+.1*lv('vent'));const nx=Math.max(-LIMIT,Math.min(LIMIT,p.x+dx*sp*dt)),nz=Math.max(-LIMIT,Math.min(LIMIT,p.z+dz*sp*dt));
       p.x=nx;p.z=nz;hero.rotation.y=Math.atan2(dx,dz);const beforeStep=Math.floor(walk/Math.PI);walk+=dt*(sp>9?16:11);if(!air&&!flying&&!swim&&Math.floor(walk/Math.PI)!==beforeStep)sfx('step',p.y<SEA+1)}else walk=0;
     if(flying){const floor=Math.max(H(p.x,p.z),SEA)+2.5,dir=(keys.up||keys.Space?1:0)-(keys.dn||keys.KeyC?1:0);p.y=clamp(p.y+dir*18*dt,floor,190)}
     else if(H(p.x,p.z)<SEA-1.5&&p.y<=SEA-.3){if(!swim){swim=true;air=vy=0;spark(p.clone().setY(SEA),0xbfe8ff,40,8,.7);sfx('step',true);say('Tu nages')}
@@ -849,7 +849,7 @@ function loop(now){
       if(o.dead){o.dead-=dt;if(o.dead<=0){o.dead=0;o.hp=o.max;o.x=o.hx;o.z=o.hz;o.m.visible=true}continue}
       const dx=p.x-o.x,dz=p.z-o.z,d=Math.hypot(dx,dz);if(d>140||window.cine)continue;o.t+=dt*4;
       const calm=Math.hypot(p.x,p.z)<26,keep=o.shoot?9:o.r+.5;
-      if(!calm&&d<28&&d>keep){const nx=o.x+dx/d*o.speed*dt,nz=o.z+dz/d*o.speed*dt;if(o.water?H(nx,nz)<SEA+2.5:H(nx,nz)>SEA+.5){o.x=nx;o.z=nz}}
+      if(!calm&&d<28&&d>keep){const nx=o.x+dx/d*o.speed*dt,nz=o.z+dz/d*o.speed*dt;if(o.water?H(nx,nz)<SEA+2.5:H(nx,nz)>SEA+.5){const q={x:nx,y:H(nx,nz),z:nz};window.mursSolides&&window.mursSolides(q);o.x=q.x;o.z=q.z}}
       if(d<28)o.m.rotation.y=Math.atan2(dx,dz);
       if(!calm&&o.shoot&&d<24&&Math.abs(p.y-o.m.position.y)<12&&(o.cd-=dt)<0){o.cd=2.4;const m=mesh(ball(.28),glow(o.shoot,2),o.x,o.m.position.y,o.z);
         foes.push({m,v:new THREE.Vector3(p.x,p.y+1.4,p.z).sub(m.position).setLength(15),life:2.5,dmg:o.dmg})}
@@ -983,5 +983,6 @@ hero.position.y=H(0,0);size();requestAnimationFrame(loop);
 <script src="resto.js"></script>
 <script src="romance.js"></script>
 <script src="difficulte.js"></script>
+<script src="plus.js"></script>
 
-</body></html>
+<small style="position:fixed;right:4px;bottom:0;font-size:9px;opacity:.6;pointer-events:none">Voice: Amitaro's Voice Material Studio (https://amitaro.net/)</small></body></html>
