@@ -24,7 +24,7 @@ const vol=toggleDragon;toggleDragon=()=>{if(!flying&&pris.length<7)return say('D
 setInterval(()=>{if(!playing)return;const q=hero.position.clone().add(new V((Math.random()-.5)*80,28+Math.random()*15,(Math.random()-.5)*80));spark(q,[0xff4060,0xffd040,0x60d0ff,0x90ff70][Math.random()*4|0],70,16,1.4,5)},2500);
 setTimeout(()=>say('Bonne année ! Le festival du Nouvel An 2027 commence'),4000);
 /* armes à taille normale, menu chef masqué */
-const s=new V(),wp=new V();document.head.insertAdjacentHTML('beforeend','<style>#aetheria-chef-banner{display:none!important}</style>');
+const s=new V(),wp=new V();document.head.insertAdjacentHTML('beforeend','<style>#aetheria-chef-banner,#chef-mod-btn{display:none!important}</style>');
 (function t(){requestAnimationFrame(t);
  if(hand.parent){hand.getWorldScale(s);if(s.x>0&&Math.abs(s.x-1)>.05)hand.scale.multiplyScalar(1/s.x)}
  for(const o of loin){o.visible=o.position.distanceTo(hero.position)<160;if(o.userData.nouveau&&o.visible&&window.remplacerPNJ){o.userData.nouveau=false;window.remplacerPNJ(o,true)}}
