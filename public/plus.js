@@ -6,6 +6,10 @@ const villes=[[0,0,145],[-190,60,52],[170,150,52],[120,-210,52],[-200,-240,52],[
 const beton=new THREE.MeshStandardMaterial({color:0x8d8f94,roughness:.95,polygonOffset:true,polygonOffsetFactor:-3});
 for(const[x,z,r]of villes){const g=new THREE.RingGeometry(.1,r,72,Math.ceil(r/3)).rotateX(-Math.PI/2),a=g.attributes.position;for(let i=0;i<a.count;i++){const X=a.getX(i)+x,Z=a.getZ(i)+z;a.setXYZ(i,X,H(X,Z)>SEA+.5?H(X,Z)+.12:SEA-3,Z)}g.computeVertexNormals();const m=new THREE.Mesh(g,beton);m.receiveShadow=true;scene.add(m)}
 const M=new THREE.Matrix4(),p=new V();for(let i=0;i<grass.count;i++){grass.getMatrixAt(i,M);p.setFromMatrixPosition(M);if(villes.some(([x,z,r])=>Math.hypot(p.x-x,p.z-z)<r))grass.setMatrixAt(i,M.makeScale(0,0,0))}grass.instanceMatrix.needsUpdate=true;
+/* sol réaliste : herbe photo et pavés en relief */
+const tl=new THREE.TextureLoader(),tex=(u,n,f)=>tl.load(u,t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(n,n);t.anisotropy=8;f(t)});
+tex('textures/sol.jpg',60,t=>{groundMat.map=groundMat.bumpMap=t;groundMat.bumpScale=.12;groundMat.needsUpdate=true});
+for(const o of scene.children)if(o.material===beton){const r=o.geometry.parameters.outerRadius;tex('textures/pave.jpg',r/3,t=>{const m=beton.clone();m.color.set(0xb9b4ac);m.map=m.bumpMap=t;m.bumpScale=.09;m.roughness=.85;o.material=m})}
 /* village sur pilotis et ville du volcan */
 const bois=new THREE.MeshStandardMaterial({color:0x5a3a22}),loin=[];
 const pnj=(x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);loin.push(g);g.userData.nouveau=true};

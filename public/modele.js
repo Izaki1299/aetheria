@@ -369,7 +369,7 @@ let modeAssisForce=false;
 
 /* Héroïne : squelette complet (rig.js), marche et course par capture de mouvement */
 /* l'ancien personnage reste caché pendant le chargement du modèle 3D (réaffiché après 60 s s'il n'arrive pas) */
-const provisoires=[];hero.traverse(n=>{if((n.isMesh||n.isSprite)&&n.visible){n.visible=false;provisoires.push(n)}});
+const provisoires=[];hero.traverse(n=>{for(let a=n;a;a=a.parent)if(a===hand)return;if((n.isMesh||n.isSprite)&&n.visible){n.visible=false;provisoires.push(n)}});
 setTimeout(()=>{if(!window.glbSwap)provisoires.forEach(n=>n.visible=true)},60000);
 window.addEventListener('keydown',e=>{
   if(e.code==='KeyF')setTimeout(()=>{if(dragonObjActif&&dragonObjActif.visible)modeAssisForce=true;},120);
