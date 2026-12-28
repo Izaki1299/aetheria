@@ -1,0 +1,15 @@
+INTÉGRATION DES CINÉMATIQUES MAYA — DÉCLENCHEMENT AUTOMATIQUE
+
+Les deux vidéos sont placées dans :
+- public/cinematiques/maya-hikari-01.mp4
+- public/cinematiques/maya-hikari-02.mp4
+
+Nouveau comportement :
+- Quand le joueur clique sur « Jouer », la vidéo 1 démarre.
+- La vidéo 2 s'enchaîne automatiquement.
+- À la fin de la vidéo 2, le jeu démarre et Maya devient contrôlable.
+- Le bouton « Voir les cinématiques MAYA » reste disponible pour revoir les vidéos.
+
+Installation :
+Remplacer le dossier/fichier correspondant dans le projet Aetheria par ceux de ce ZIP.
+Ce ZIP est un patch du projet, pas une archive complète du jeu.
