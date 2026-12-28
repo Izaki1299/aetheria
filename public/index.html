@@ -82,9 +82,21 @@ button:disabled{opacity:.45;cursor:default}
   <h2>Duels entre joueurs</h2><div class="row" id="o-pvp"></div>
   <h2>Arme</h2><div class="row" id="o-weapon"></div>
   <button id="play">Jouer</button>
+  <button id="maya-cinematics" style="width:100%;margin-top:8px;background:#693f83">Voir les cinématiques MAYA</button>
   <div class="row" style="margin-top:8px"><button id="m-shop">Boutique</button><button id="m-skill">Compétences</button></div>
   <p>PC : ZQSD, WASD ou flèches pour bouger, clic droit maintenu (ou glisser au doigt) pour tourner la caméra, J ou clic pour attaquer, Espace pour sauter, Maj pour courir, F pour le dragon, M pour la carte, 1 à 8 pour changer d'arme, B pour la boutique, K pour les compétences, R et E pour les pouvoirs. Entre dans l'eau pour nager. T, G, V et X lancent les sorts.<br>Mobile : joystick et boutons à l'écran.</p>
 </div>
+<section id="maya-cinema" hidden aria-label="Cinématiques MAYA" style="position:fixed;inset:0;z-index:1000;background:#080817f5;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;gap:12px">
+  <h1 style="font-family:Cinzel,serif;color:#ffd27a;text-align:center">MAYA — Les Larmes des Mondes</h1>
+  <video id="maya-cinema-video" controls playsinline preload="metadata" style="width:min(100%,1100px);max-height:68vh;background:#000;border:1px solid #ffd27a;border-radius:12px"></video>
+  <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">
+    <button id="maya-cinema-prev">Précédente</button>
+    <button id="maya-cinema-next">Suivante</button>
+    <button id="maya-cinema-close" style="background:#8c345b">Retour au jeu</button>
+  </div>
+  <p id="maya-cinema-label" style="text-align:center;margin:0">Acte I — Hikari, séquence 1</p>
+  <p style="text-align:center;margin:0">Les vidéos sont intégrées au projet et accessibles depuis le menu principal.</p>
+</section>
 <div id="panel" hidden><div class="top"><div class="row"><button id="t-shop">Boutique</button><button id="t-skill">Compétences</button></div><button id="closepanel">Fermer</button></div><div id="wallet2"></div><div id="list"></div></div>
 <div id="hud" hidden>
   <div id="stats"><span id="score">Cristaux 0/12</span><div id="near"></div><div id="online">Mode solo</div><div id="wallet"></div><div id="bar"><div id="hp"></div></div><div id="pv">PV 100 / 100</div></div>
@@ -971,6 +983,7 @@ const st=document.createElement('style');st.textContent='@media(max-width:700px)
 hero.position.y=H(0,0);size();requestAnimationFrame(loop);
 </script>
 <script src="story.js"></script>
+<script src="cinematiques.js"></script>
 <script src="world.js"></script>
 <script src="talk.js"></script>
 <script src="models.js"></script>
