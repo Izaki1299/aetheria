@@ -200,28 +200,49 @@ const server = http.createServer((req, res) => {
   }
 
   const urlPath = (req.url || '/').split('?')[0];
-  const rel = FICHIERS[urlPath] || (/^(\/[A-Za-z0-9_-]+)+\.(js|json|glb|mp3|ogg|wav|png|jpg)$/.test(urlPath) ? urlPath.slice(1) : null);
+  const videoFiles = {
+    '/cinematiques/maya-hikari-01.mp4': 'cinematiques/maya-hikari-01.mp4',
+    '/cinematiques/maya-hikari-02.mp4': 'cinematiques/maya-hikari-02.mp4'
+  };
+  const isVideoFile = Object.prototype.hasOwnProperty.call(videoFiles, urlPath);
+  const rel = videoFiles[urlPath] || FICHIERS[urlPath] || (/^(\/[A-Za-z0-9_-]+)+\.(js|json|glb|mp3|ogg|wav|png|jpg)$/.test(urlPath) ? urlPath.slice(1) : null);
   if (!rel) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Introuvable');
   }
 
-  const file = path.resolve(PUBLIC, rel);
-  if (!file.startsWith(PUBLIC + path.sep) && file !== PUBLIC) {
+  const file = isVideoFile ? path.resolve(__dirname, rel) : path.resolve(PUBLIC, rel);
+  const safePublic = file.startsWith(PUBLIC + path.sep);
+  const safeVideo = isVideoFile && file.startsWith(path.resolve(__dirname, 'cinematiques') + path.sep);
+  if (!safePublic && !safeVideo) {
     res.writeHead(403);
     return res.end('Accès interdit');
   }
 
-  fs.readFile(file, (err, data) => {
-    if (err) {
+  fs.stat(file, (err, stat) => {
+    if (err || !stat.isFile()) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Fichier absent');
     }
-    res.writeHead(200, {
-      'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream',
-      'Cache-Control': 'no-cache'
-    });
-    res.end(data);
+    const type = path.extname(file).toLowerCase() === '.mp4' ? 'video/mp4' : (TYPES[path.extname(file)] || 'application/octet-stream');
+    const range = req.headers.range;
+    if (type === 'video/mp4' && range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (!match) { res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` }); return res.end(); }
+      let start = match[1] ? Number(match[1]) : 0;
+      let end = match[2] ? Number(match[2]) : stat.size - 1;
+      if (!match[1] && match[2]) { const suffix = Number(match[2]); start = Math.max(0, stat.size - suffix); end = stat.size - 1; }
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= stat.size || end < start) {
+        res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` }); return res.end();
+      }
+      end = Math.min(end, stat.size - 1);
+      res.writeHead(206, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${stat.size}`, 'Content-Length': end - start + 1, 'Cache-Control': 'public, max-age=3600' });
+      if (req.method === 'HEAD') return res.end();
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': stat.size, ...(type === 'video/mp4' ? { 'Accept-Ranges': 'bytes' } : {}), 'Cache-Control': 'no-cache' });
+    if (req.method === 'HEAD') return res.end();
+    fs.createReadStream(file).pipe(res);
   });
 });
 
