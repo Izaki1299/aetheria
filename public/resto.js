@@ -30,7 +30,7 @@ async function fille(i,teinte){const f=await charger('models/hab'+i+'.glb'),m=f.
   m.scale.setScalar(h);m.position.y=-b.min.y*h;m.rotation.y=Math.PI;g.add(m);
   m.traverse(n=>{n.frustumCulled=false;if(n.isMesh){n.material=[].concat(n.material).map(x=>{const c=x.clone();if(/_CLOTH/.test(x.name))c.color.set(teinte);return c});if(n.material.length===1)n.material=n.material[0]}
     const r=n.name.match(/^J_Bip_(?:([LRC])_)(UpperArm|LowerArm|UpperLeg|LowerLeg|Spine)$/);if(r)os[(r[1]==='C'?'':r[1])+r[2]]=n});
-  if(os.LUpperArm)os.LUpperArm.rotation.z=1.25;if(os.RUpperArm)os.RUpperArm.rotation.z=-1.25;g.userData.os=os;return g}
+  if(os.LUpperArm)os.LUpperArm.rotation.z=1.38;if(os.RUpperArm)os.RUpperArm.rotation.z=-1.38;g.userData.os=os;return g}
 
 /* ---------- animations : [x, z, direction pendant la pause] ---------- */
 const RONDES=[[[-3.45,-5.8,1.57],[-3.45,-1.8,-1.57],[-3.45,2,1.57]],[[1.05,3,-1.57],[1.05,-1,-1.57],[1.05,-5.8,-1.57]],[[-7.7,-5.8,1.57],[-7.7,-2,1.57],[-7.7,1,1.57]],[[-5.6,-6.7,0],[-1.3,-6.7,0],[1,-6.7,0]]];
@@ -41,7 +41,7 @@ function aller(g,x,z,cap,dt,t,plateau){const o=g.userData.os,dx=x-g.position.x,d
   g.rotation.y+=Math.atan2(Math.sin(cap-g.rotation.y),Math.cos(cap-g.rotation.y))*Math.min(1,dt*8);
   const a=marche?Math.sin(t*6)*.45:0;g.position.y=marche?Math.abs(Math.cos(t*6))*.04:0;
   if(o.LUpperLeg){o.LUpperLeg.rotation.x=a;o.RUpperLeg.rotation.x=-a;o.LLowerLeg.rotation.x=-Math.max(0,-a)*1.6;o.RLowerLeg.rotation.x=-Math.max(0,a)*1.6}
-  if(o.LUpperArm){o.LUpperArm.rotation.set(plateau?0:-a*.7,0,1.25);o.RUpperArm.rotation.set(plateau?0:a*.7,0,-1.25);o.LLowerArm.rotation.y=plateau?-1.5:0;o.RLowerArm.rotation.y=plateau?1.5:0}
+  if(o.LUpperArm){o.LUpperArm.rotation.set(plateau?0:-a*.7,0,1.38);o.RUpperArm.rotation.set(plateau?0:a*.7,0,-1.38);o.LLowerArm.rotation.y=plateau?-1.5:0;o.RLowerArm.rotation.y=plateau?1.5:0}
   return marche}
 const etape=(pts,t,duree)=>pts[Math.floor(t/duree)%pts.length];
 
@@ -84,7 +84,7 @@ async function construire(){
   const servir=p=>{const y=sur(-1.5,3.3);if(p.startsWith('Ramen'))return poser('ramen',.55,-1.5,y,3.3);
     const g=new THREE.Group();g.position.set(-1.5,y,3.3);s.add(g);maille(new THREE.CylinderGeometry(.3,.24,.05,24),0xf4f0e8,g,0,.03,0);
     const c={Sushis:0xff8a65,Gyoza:0xf3d9a4,Tempura:0xe8a33d,Yakitori:0x8a4a1f,'Matcha et dango':0x8bc34a}[p];
-    for(let i=0;i<5;i++)maille(new THREE.SphereGeometry(.07,12,10),c,g,Math.cos(i*1.256)*.15,.11,Math.sin(i*1.256)*.15);return g};
+    for(let i=0;i<5;i++)maille(new THREE.SphereGeometry(.07,12,10),c,g,Math.cos(i*1.386)*.15,.11,Math.sin(i*1.386)*.15);return g};
   /* nourriture 3D sur les tables et dans les assiettes commandées */
   const mets=async(n,x,y,z,parent=s)=>{const m=(await charger('models/'+(n.includes('/')?n:'food/'+n)+'.glb')).scene.clone(true),b=new THREE.Box3().setFromObject(m),d=b.getSize(new THREE.Vector3()),k=.45/Math.max(d.x,d.z);m.scale.setScalar(k);m.position.set(x-(b.min.x+b.max.x)/2*k,y-b.min.y*k,z-(b.min.z+b.max.z)/2*k);parent.add(m)};
   const N=['takoyaki','taiyaki','maki_roll','tempura','rice_bowl','curry_plate','dango'];

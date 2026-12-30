@@ -5,17 +5,7 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 #cine{position:absolute;inset:0;z-index:6;pointer-events:auto;cursor:pointer}
 #cine .bar{position:absolute;left:0;right:0;height:9%;background:#000;animation:barIn .5s ease}
 #cine .top{top:0}#cine .bot{bottom:0}
-#cine .vignette{position:absolute;inset:8% 0;background:radial-gradient(ellipse at center,transparent 42%,#05030d66 100%);pointer-events:none;animation:vignetteIn .8s ease both}
-#cine .shot{position:absolute;top:calc(9% + 10px);left:18px;color:#fff9;font:700 .62rem Nunito,sans-serif;letter-spacing:.22em;text-transform:uppercase;text-shadow:0 2px 8px #000;transition:opacity .25s}
-#cine .impact{position:absolute;inset:8% 0;pointer-events:none;background:radial-gradient(ellipse at center,#fff8 0%,#fff0 55%);opacity:0}
-#cine .impact.on{animation:impactFlash .42s ease-out}
-#dlg{backdrop-filter:blur(12px);box-shadow:0 12px 50px #0008;animation:dlgRise .42s cubic-bezier(.2,.8,.2,1) both}
-#dlg b{letter-spacing:.04em}
-#dlg p{line-height:1.55}
 @keyframes barIn{from{height:0}}
-@keyframes vignetteIn{from{opacity:0}to{opacity:1}}
-@keyframes dlgRise{from{opacity:0;transform:translate(-50%,18px)}to{opacity:1;transform:translate(-50%,0)}}
-@keyframes impactFlash{0%{opacity:.7}100%{opacity:0}}
 #dlg{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(9% + 12px);width:min(720px,calc(100% - 24px));box-sizing:border-box;background:linear-gradient(#14163ae8,#0b0c24f2);border:1px solid #ffd27a88;border-radius:14px;padding:14px 18px}
 #dlg b{font:700 1.15rem Cinzel,serif;color:var(--gold);display:block}
 #dlg p{margin:6px 0 0;color:var(--text);font-size:1rem;min-height:3em}
@@ -88,13 +78,13 @@ const CAST={
   rhea:{n:'Rhéa, renarde des cendres',pitch:1.2,look:[1,2,1,-1,2],iris:'#d9901c',at:[494,330]}};
 for(const k in CAST){const c=CAST[k];if(k==='hero')continue;
   c.faces=makeFaces(c.iris);const g=avatar(c.look);
-  const body_=g.children[0];body_.rotation.set(0,0,0);body_.position.set(0,0,0);c.body=body_;
+  const body_=g.children[0];body_.rotation.set(0,0,0);body_.position.set(0,0,0);
   c.mat=new THREE.MeshBasicMaterial({map:c.faces.base,toneMapped:false,color:0xeeeeee});
   g.traverse(o=>{if(o.isMesh&&o.material===faceM)o.material=c.mat});
   for(const n of['head','armL','armR','legL','legR']){c[n]=g.getObjectByName(n);if(n!=='head')c[n].rotation.x=0}
   g.position.set(c.at[0],H(...c.at),c.at[1]);c.g=g}
 apply();
-for(const k of['head','armL','armR'])CAST.hero[k]={head,armL,armR}[k];CAST.hero.body=body;
+for(const k of['head','armL','armR'])CAST.hero[k]={head,armL,armR}[k];
 
 /* ---------- script ---------- */
 const L=(who,text)=>[who,text];
@@ -139,17 +129,16 @@ function dialogue(npc,lines,done){
   freeze(true);
   CAST.hero.faces=makeFaces((EYES[look.eyes]||EYES[0])[1]);faceM.map=CAST.hero.faces.base;
   const root=gEl('div',{id:'cine'});gEl('div',{className:'bar top'},root);gEl('div',{className:'bar bot'},root);
-  gEl('div',{className:'vignette'},root);const shot=gEl('div',{className:'shot',textContent:'PLAN D’ENSEMBLE'},root);const impact=gEl('div',{className:'impact'},root);
   const box_=gEl('div',{id:'dlg'},root),name=gEl('b',{},box_),text=gEl('p',{},box_);gEl('small',{textContent:'Touche l\'écran, Espace ou Entrée pour continuer'},box_);
   const skip=gEl('button',{id:'skip',textContent:'Passer'},root);
-  cine={npc,lines,i:-1,n:0,t:0,root,name,text,shot,impact,done,shotNo:0,camLook:new THREE.Vector3(),camReady:false,baseFov:cam.fov};
+  cine={npc,lines,i:-1,n:0,t:0,root,name,text,done};
   cine.next=()=>{if(!cine)return;const d=cine;
     if(d.i>=0&&d.n<d.lines[d.i][1].length){d.n=d.lines[d.i][1].length;return}
     if(++d.i>=d.lines.length)return endDialogue();
-    const[who,line]=d.lines[d.i];d.n=0;d.t=0;d.name.textContent=CAST[who].n;d.text.textContent='';d.shotNo=d.i%5;d.shot.textContent=['PLAN D’ENSEMBLE','GROS PLAN','PLAN RÉACTION','PLAN ÉMOTION','CHAMP / CONTRECHAMP'][d.shotNo];d.impact.classList.remove('on');if(/[!?…]/.test(line)){void d.impact.offsetWidth;d.impact.classList.add('on')}voice(who,line)};
+    const[who,line]=d.lines[d.i];d.n=0;d.t=0;d.name.textContent=CAST[who].n;d.text.textContent='';voice(who,line)};
   root.onclick=()=>cine&&cine.next();skip.onclick=e=>{e.stopPropagation();endDialogue()};
   cine.next()}
-function endDialogue(){if(!cine)return;const d=cine;cine=null;d.root.remove();cam.fov=d.baseFov;cam.updateProjectionMatrix();if(window.hush)hush();
+function endDialogue(){if(!cine)return;const d=cine;cine=null;d.root.remove();if(window.hush)hush();
   faceM.map=faceT;CAST[d.npc].mat.map=CAST[d.npc].faces.base;freeze(false);yaw=Math.PI;d.done()}
 addEventListener('keydown',e=>{if(cine&&(e.code==='Space'||e.code==='Enter')){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)cine.next()}},true);
 const camT=new THREE.Vector3(),look_=new THREE.Vector3();
@@ -157,42 +146,17 @@ function dialogueTick(dt){const d=cine,[who,line]=d.lines[d.i];d.t+=dt;d.n=Math.
   const c=CAST[d.npc],npcPos=c.g.position,hp_=hero.position;
   const remote=who!=='hero'&&who!==d.npc,speaker=who==='hero'?hp_:npcPos,other=who==='hero'?npcPos:hp_;
   const dir=other.clone().sub(speaker).setY(0).normalize(),side=new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar(who==='hero'?-1:1);
-  /* Réalisation façon épisode d'anime : plan large, gros plan, réaction et contrechamp. */
-  const shot=d.shotNo||0,react=d.n>=line.length&&d.t>.35&&d.i%3===2,target=react?other:speaker;
-  const wide=shot===0,close=shot===1||shot===3,reverse=shot===2||react;
-  const viewDir=reverse?dir.clone().negate():dir;
-  const dist=wide?6.2:close?1.85:remote?3.5:2.7;
-  const lateral=wide?2.7:close ? .48 : reverse ? -.75 : 1.05;
-  camT.copy(target).addScaledVector(viewDir,dist).addScaledVector(side,lateral);camT.y=target.y+(wide?3.05:close?2.15:2.55)+(shot===3?-.12:0);
-  const smooth=1-Math.exp(-dt*(d.camReady?3.8:9));if(!d.camReady){cam.position.copy(camT);d.camReady=true}else cam.position.lerp(camT,smooth);
-  look_.copy(target);look_.y+=wide?1.65:close?2.0:2.12;if(d.t<dt*1.5)d.camLook.copy(look_);else d.camLook.lerp(look_,smooth);cam.lookAt(d.camLook);
-  const narrow=$('game').clientWidth<700;cam.fov=(narrow?58:40)+(wide?4:close?-5:0);cam.clearViewOffset();cam.updateProjectionMatrix();
-  /* Acting anime : lèvres, clignements, regards, respirations et gestes synchronisés à la phrase. */
-  const talking=d.n<line.length,elapsed=d.t,emph=/[!?…]/.test(line),question=/\?/.test(line),soft=/merci|aime|pardon|peur|souvenir|ensemble|promis/i.test(line),angry=/jamais|non\b|recule|brûler|ordre|détruire/i.test(line);
-  const pulse=Math.sin(elapsed*(soft?3.1:angry?8.2:5.2)),beat=Math.max(0,Math.sin(elapsed*(emph?7.4:5.4)));
+  const wide=d.i===0,dist=wide?5.5:remote?3.6:2.5-Math.min(.35,d.t*.06);
+  camT.copy(speaker).addScaledVector(dir,dist).addScaledVector(side,wide?3:.95);camT.y=speaker.y+(wide?3:2.45);
+  cam.position.copy(camT);look_.copy(speaker);look_.y+=wide?1.7:2.12;cam.lookAt(look_);
+  const narrow=$('game').clientWidth<700;cam.fov=narrow?58:40;cam.clearViewOffset();cam.updateProjectionMatrix();
+  /* lèvres, clignements, gestes */
+  const talking=d.n<line.length;
   for(const key of['hero',d.npc]){const a=CAST[key],speaking=key===who&&talking,m=key==='hero'?faceM:a.mat;
-    if(!a._actingBase)a._actingBase={headX:a.head.rotation.x,headY:a.head.rotation.y,headZ:a.head.rotation.z,rx:a.armR.rotation.x,rz:a.armR.rotation.z,lx:a.armL.rotation.x,lz:a.armL.rotation.z,bodyX:a.body?.rotation.x||0,bodyY:a.body?.rotation.y||0,bodyZ:a.body?.rotation.z||0};
-    const b=a._actingBase,k=1-Math.exp(-dt*10),on=key===who?1:0;
-    const blink=(time+(key==='hero'?1.7:0))%3.6<.13;
-    m.map=blink?a.faces.blink:speaking&&Math.sin(time*17)+Math.sin(time*29)>.1?a.faces.open:a.faces.base;
-    const nod=speaking?(Math.sin(elapsed*(angry?8:6))*.035+(emph?beat*.055:0)):Math.sin(time*1.1+(key==='hero'?0:1))*.012;
-    const tilt=speaking?(soft?-.075:question?.055:angry?-.035:.025)+Math.sin(elapsed*2.1)*.025:Math.sin(time*.7+(key==='hero'?1:0))*.018;
-    const gazeY=speaking?(question?.08:Math.sin(elapsed*1.7)*.035):Math.sin(time*.55+(key==='hero'?0:2))*.025;
-    a.head.rotation.x+=(b.headX+nod-a.head.rotation.x)*k;
-    a.head.rotation.y+=(b.headY+gazeY-a.head.rotation.y)*k;
-    a.head.rotation.z+=(b.headZ+tilt-a.head.rotation.z)*k;
-    /* Le bras droit accompagne les phrases ; le gauche réagit aux mots forts. */
-    const reach=speaking?(soft?.22:angry?.48:.36):0;
-    const rightX=b.rx-(speaking?reach+beat*(emph?.16:.07):0);
-    const rightZ=b.rz+(speaking?(.10+Math.sin(elapsed*2.4)*.08)*(soft?-.7:1):0);
-    const leftX=b.lx-(speaking&&emph?beat*.3:0);
-    const leftZ=b.lz+(speaking&&question?-.12:0);
-    a.armR.rotation.x+=(rightX-a.armR.rotation.x)*k;a.armR.rotation.z+=(rightZ-a.armR.rotation.z)*k;
-    a.armL.rotation.x+=(leftX-a.armL.rotation.x)*k;a.armL.rotation.z+=(leftZ-a.armL.rotation.z)*k;
-    if(a.body){a.body.rotation.x+=(b.bodyX+(speaking?Math.sin(elapsed*2.5)*.018:0)-a.body.rotation.x)*k;
-      a.body.rotation.y+=(b.bodyY+(speaking?Math.sin(elapsed*1.8)*.025:0)-a.body.rotation.y)*k;
-      a.body.rotation.z+=(b.bodyZ+(speaking?Math.sin(elapsed*2.2)*.012:0)-a.body.rotation.z)*k}
-  }}
+    m.map=(time+(key==='hero'?1.7:0))%3.6<.13?a.faces.blink:speaking&&Math.sin(time*17)+Math.sin(time*29)>.1?a.faces.open:a.faces.base;
+    const k=Math.min(1,dt*7),on=key===who?1:0;
+    a.head.rotation.x+=((speaking?Math.sin(time*5)*.05:0)-a.head.rotation.x)*k;a.head.rotation.z+=((on?Math.sin(time*1.3)*.07:.03)-a.head.rotation.z)*k;
+    a.armR.rotation.x+=((on?-.55-Math.sin(time*2.4)*.22:0)-a.armR.rotation.x)*k;a.armL.rotation.x+=((on&&line.includes('!')?-.9:0)-a.armL.rotation.x)*k}}
 
 /* ---------- ennemis de l'histoire ---------- */
 function removeEnemy(o){scene.remove(o.m);const i=slimes.indexOf(o);if(i>=0)slimes.splice(i,1)}

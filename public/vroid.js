@@ -33,7 +33,7 @@ function marcher(v,g,dt,now){
     if(o[c+'UpperLeg'])o[c+'UpperLeg'].rotation.x=-h;
     if(o[c+'LowerLeg'])o[c+'LowerLeg'].rotation.x=-k;
     if(o[c+'Foot'])o[c+'Foot'].rotation.x=h+k-.04+(s['pi'+c]*a-h-k)*.35;
-    if(o[c+'UpperArm'])o[c+'UpperArm'].rotation.set(-br*.8,0,sg*1.3);
+    if(o[c+'UpperArm'])o[c+'UpperArm'].rotation.set(-br*.8,0,sg*1.38);
     if(o[c+'LowerArm'])o[c+'LowerArm'].rotation.y=-sg*(.15-co*.55*a)});
   if(o.Hips){o.Hips.rotation.y=s.hanches*.45*a;if(o.Spine)o.Spine.rotation.set(Math.sin(now*.0017+g.id)*.012*(1-a),-s.hanches*.45*a+s.torsion*.5*a,0)}
   v.w.position.y=s.saut*taille*a+Math.sin(now*.002+g.id)*.006*(1-a);

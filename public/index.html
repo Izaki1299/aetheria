@@ -1,5 +1,8 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
 <title>Aetheria, les îles d'aurore</title>
 <meta name="claude:search" content="Jeu d'action 3D en monde ouvert, jouable au clavier ou au tactile. On personnalise une héroïne de style anime, on choisit une épée ou une baguette magique, on explore des villages et un volcan en éruption, combat des monstres et des boss, et ramasse des cristaux.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -86,6 +89,7 @@ button:disabled{opacity:.45;cursor:default}
   <div class="row" style="margin-top:8px"><button id="m-shop">Boutique</button><button id="m-skill">Compétences</button></div>
   <p>PC : ZQSD, WASD ou flèches pour bouger, clic droit maintenu (ou glisser au doigt) pour tourner la caméra, J ou clic pour attaquer, Espace pour sauter, Maj pour courir, F pour le dragon, M pour la carte, 1 à 8 pour changer d'arme, B pour la boutique, K pour les compétences, R et E pour les pouvoirs. Entre dans l'eau pour nager. T, G, V et X lancent les sorts.<br>Mobile : joystick et boutons à l'écran.</p>
 </div>
+<style>#maya-cinema[hidden]{display:none!important}</style>
 <section id="maya-cinema" hidden aria-label="Cinématiques MAYA" style="position:fixed;inset:0;z-index:1000;background:#080817f5;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;gap:12px">
   <h1 style="font-family:Cinzel,serif;color:#ffd27a;text-align:center">MAYA — Les Larmes des Mondes</h1>
   <video id="maya-cinema-video" controls playsinline preload="metadata" style="width:min(100%,1100px);max-height:68vh;background:#000;border:1px solid #ffd27a;border-radius:12px"></video>
@@ -1002,5 +1006,6 @@ hero.position.y=H(0,0);size();requestAnimationFrame(loop);
 <script src="romance.js"></script>
 <script src="difficulte.js"></script>
 <script src="plus.js"></script>
+<script src="dialogues.js"></script>
 
 <small style="position:fixed;right:4px;bottom:0;font-size:9px;opacity:.6;pointer-events:none">Voice: Amitaro's Voice Material Studio (https://amitaro.net/)</small></body></html>

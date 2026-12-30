@@ -21,5 +21,6 @@ if(!choisi)(function attendre(){if(!playing||window.cine)return requestAnimation
   const f=document.createElement('div');f.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;background:#171330f2;color:#fff;border:2px solid #ffd27f;border-radius:14px;padding:16px;text-align:center;width:min(360px,90%)';
   f.textContent='Choisis ta difficulté';
   NIVEAUX.forEach((v,n)=>{const c=document.createElement('button');c.textContent=v.n;c.style.cssText='display:block;width:100%;margin-top:8px';c.onclick=()=>{i=n;try{localStorage.setItem('aetheria-difficulte',n)}catch(e){}ecrire();f.remove();c.blur()};f.appendChild(c)});
-  document.body.appendChild(f)})();
+  document.body.appendChild(f);
+  (function masquer(){if(!f.isConnected)return;f.hidden=!!window.cine;requestAnimationFrame(masquer)})()})();
 })();
