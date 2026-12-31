@@ -42,6 +42,7 @@ const FICHIERS = {
   '/net.js': 'net.js',
   '/chateau.js': 'chateau.js',
   '/volcan.js': 'volcan.js',
+  '/ennemis.js': 'ennemis.js',
   '/rig.js': 'rig.js',
   '/modele.js': 'modele.js',
   '/monde.js': 'monde.js',
@@ -72,6 +73,8 @@ const FICHIERS = {
   '/models/hab3.glb': 'models/hab3.glb',
   '/models/hab4.glb': 'models/hab4.glb',
   '/models/hab5.glb': 'models/hab5.glb',
+  '/models/hab6.glb': 'models/hab6.glb',
+  '/models/hab7.glb': 'models/hab7.glb',
 
   '/models.js': 'models.js',
   '/models/perso.glb': 'models/perso.glb',
