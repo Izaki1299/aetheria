@@ -43,6 +43,7 @@ const FICHIERS = {
   '/chateau.js': 'chateau.js',
   '/volcan.js': 'volcan.js',
   '/ennemis.js': 'ennemis.js',
+  '/cite.js': 'cite.js',
   '/rig.js': 'rig.js',
   '/modele.js': 'modele.js',
   '/monde.js': 'monde.js',
