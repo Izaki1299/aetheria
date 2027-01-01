@@ -12,13 +12,21 @@
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthWrite:false}));s.scale.set(1.8,.68,1);s.position.y=2.85;g.add(s);
  g.name=nom;g.position.set(x,H(x,52),52);scene.add(g)})})();
 
-/* quatre nouveaux villages et des forêts */
-(()=>{const spots=[[-260,-120,0xb8432f,0xf0e2c4],[280,-60,0x3566a8,0xe8ecf2],[-90,330,0x4f8a3a,0xc8a070],[230,250,0x8a4aa0,0xf4d8c8]],
-M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.85}),wood=M(0x5a3a22),win=new THREE.MeshBasicMaterial({color:0xffd080});
-for(const[cx,cz,toit,mur]of spots){const rm=M(toit),wm=M(mur);for(let i=0;i<11;i++){const a=i/11*6.283,r=i%2?22:36,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r,y=H(x,z);if(y<SEA+1)continue;
-  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=Math.atan2(cx-x,cz-z);scene.add(g);mesh(box(7,7,6),wm,0,.8,0,g);
-  mesh(new THREE.ConeGeometry(5.8,3.6,4),rm,0,6.1,0,g).rotation.y=.785;mesh(box(1.3,2.4,.1),wood,0,1.2,3.02,g);for(const s of[-2.2,2.2])mesh(box(1,1,.1),win,s,2.4,3.02,g)}}
-const N=1800,tronc=new THREE.InstancedMesh(cyl(.25,.4,3,6),wood,N),feuille=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1,1),M(0xffffff),N),o=new THREE.Object3D(),col=new THREE.Color();let n=0;
-for(let i=0;i<N*3&&n<N;i++){const[cx,cz]=spots[i%4],a=hash(i,301)*6.283,r=46+hash(i,302)*85,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r,y=H(x,z),s=.7+hash(i,303)*.8;if(y<SEA+1||zoneAt(x,z)||nearArrival(x,z))continue;
- o.position.set(x,y+1.5*s,z);o.scale.setScalar(s);o.updateMatrix();tronc.setMatrixAt(n,o.matrix);o.position.y=y+4*s;o.updateMatrix();feuille.setMatrixAt(n,o.matrix);feuille.setColorAt(n,col.setHex([0x3f7a2e,0x5a9a3a,0x2f6a3a,0xe89ab8][i%11?i%3:3]));n++}
-tronc.count=feuille.count=n;tronc.frustumCulled=feuille.frustumCulled=false;scene.add(tronc,feuille)})();
+/* quatre nouveaux villages et des forêts : uniquement des fichiers 3D (.glb) */
+(()=>{const spots=[[-260,-120],[280,-60],[-90,330],[230,250]],V=THREE.Vector3;
+/* une copie instanciée du modèle à chaque place {x,y,z,a,k} ; haut : hauteur voulue en mètres */
+/* le chargeur .glb est inclus plus bas dans la page : on attend qu'elle soit lue */
+const semer=(nom,haut,places)=>addEventListener('DOMContentLoaded',()=>new THREE.GLTFLoader().load('models/'+nom+'.glb',f=>{const src=f.scene;src.updateMatrixWorld(true);
+  const b=new THREE.Box3().setFromObject(src),d=b.getSize(new V()),c=b.getCenter(new V()),e=haut/d.y,o=new THREE.Object3D();
+  const base=new THREE.Matrix4().makeScale(e,e,e).multiply(new THREE.Matrix4().makeTranslation(-c.x,-b.min.y,-c.z));
+  src.traverse(m=>{if(!m.isMesh||/convcol/i.test(m.name))return;const l=new THREE.InstancedMesh(m.geometry,m.material,places.length);
+    places.forEach((p,i)=>{o.position.set(p.x,p.y,p.z);o.rotation.set(0,p.a,0);o.scale.setScalar(p.k);o.updateMatrix();l.setMatrixAt(i,o.matrix.clone().multiply(base).multiply(m.matrixWorld))});
+    l.frustumCulled=false;scene.add(l)})}));
+const maisons=[[],[],[]];
+for(const[cx,cz]of spots)for(let i=0;i<11;i++){const a=i/11*6.283,r=i%2?22:36,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r,y=H(x,z);if(y<SEA+1)continue;
+  maisons[i%3].push({x,y:y-.1,z,a:Math.atan2(cx-x,cz-z),k:1});colliders.push([x,z,4]);}
+semer('plus2/m30',7,maisons[0]);semer('plus2/m32',7,maisons[1]);semer('maison1',8,maisons[2]);
+const roses=[],verts=[];
+for(let i=0;i<5400&&roses.length+verts.length<1800;i++){const[cx,cz]=spots[i%4],a=hash(i,301)*6.283,r=46+hash(i,302)*85,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r,y=H(x,z);if(y<SEA+1||zoneAt(x,z)||nearArrival(x,z))continue;
+  (i%11?verts:roses).push({x,y:y-.1,z,a:hash(i,304)*6.283,k:.7+hash(i,303)*.8})}
+semer('plus2/m29',7,verts);semer('plus/sakura',7,roses)})();
