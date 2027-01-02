@@ -73,7 +73,7 @@ for(let i=0;i<14;i++){const a=i*.449;pose('sakura',Math.cos(a)*26,Math.sin(a)*26
 /* katana à la place de la première épée */
 L_.load('models/plus/katana.glb',f=>{const m=f.scene,d=new THREE.Box3().setFromObject(m).getSize(new V()),g=new THREE.Group();g.add(m);if(d.x>=d.y&&d.x>=d.z)m.rotation.z=Math.PI/2;else if(d.z>d.y)m.rotation.x=-Math.PI/2;g.scale.setScalar(1.6/Math.max(d.x,d.y,d.z));const c=new THREE.Box3().setFromObject(g).getCenter(new V());g.position.set(-c.x,.6-c.y,-c.z);const w=WEAPONS[0];w.m.children.forEach(o=>o.visible=false);w.m.add(g);w.n='Katana'});
 /* Kori : Sakurada Fumiriya */
-L_.load('models/plus/kori.glb',f=>{const g=CAST.kori.g,m=f.scene,b=new THREE.Box3().setFromObject(m),k=2.4/(b.max.y-b.min.y);g.children.forEach(c=>c.visible=false);m.scale.setScalar(k);m.position.y=-b.min.y*k;m.rotation.y=Math.PI;m.traverse(o=>{o.frustumCulled=false;const r=o.name.match(/^J_Bip_([LR])_UpperArm$/);if(r)o.rotation.z=(r[1]==='L'?1:-1)*1.38});g.add(m)});
+L_.load('models/plus/kori.glb',f=>{if(!CAST.kori)return;const g=CAST.kori.g,m=f.scene,b=new THREE.Box3().setFromObject(m),k=2.4/(b.max.y-b.min.y);g.children.forEach(c=>c.visible=false);m.scale.setScalar(k);m.position.y=-b.min.y*k;m.rotation.y=Math.PI;m.traverse(o=>{o.frustumCulled=false;const r=o.name.match(/^J_Bip_([LR])_UpperArm$/);if(r)o.rotation.z=(r[1]==='L'?1:-1)*1.38});g.add(m)});
 /* monstres personnalisés : models/monstres/<type>.glb remplace le monstre de ce type */
 const LM=new THREE.GLTFLoader(),perso={},HAUT={big:4.8,beast:2.4,autre:1.9};
 const cloner=src=>{const c=src.clone(true),a=[],b=[],map=new Map();src.traverse(n=>a.push(n));c.traverse(n=>b.push(n));a.forEach((n,i)=>map.set(n,b[i]));
@@ -90,7 +90,7 @@ const ent=window.entrerResto;if(ent)window.entrerResto=cb=>{resto=true;ent(()=>{
 const lieux=[[-500,-338,8],[500,-278,16],[-488,378,9],[488,333,17],[-420,-60,14]];
 setInterval(()=>{if(look.music||document.getElementById('maya-cinema')?.hidden===false){son.pause();return}if(AC&&musicBus)musicBus.gain.value=0;const p=hero.position,now=Date.now();
  const c=playing&&slimes.some(o=>!o.dead&&Math.hypot(o.x-p.x,o.z-p.z)<14);if(combat&&!c&&!resto)victoire=now+8000;combat=c;
- const l=lieux.find(([x,z])=>Math.hypot(p.x-x,p.z-z)<130),k=CAST.kori.g.position;
+ const l=lieux.find(([x,z])=>Math.hypot(p.x-x,p.z-z)<130),k=CAST.kori?CAST.kori.g.position:hero.position;
  const ville=abri(p.x,p.z);
  const n=resto?10:!playing?1:ville&&!presBoss()?(l?l[2]:7):presBoss()?20:c?18:now<victoire?19:window.cine&&Math.hypot(p.x-k.x,p.z-k.z)<8?4:l?l[2]:Math.hypot(p.x,p.z)<150?7:12;
  if(n!==cour){cour=n;son.src='musique/t'+n+'.mp3'}if(son.paused)son.play().catch(()=>{})},700);
