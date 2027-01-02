@@ -70,7 +70,7 @@ window.onDefeat=()=>{const o=story.boss;if(story.on&&o&&o.name.startsWith('Kori'
 let phaseVue=-1;
 setInterval(()=>{const o=story.boss;
   if(o?.titan&&o.met&&o.phase!==phaseVue&&!window.cine){phaseVue=o.phase;say(['Les jours','Les regrets','L’adieu'][o.phase]||'')}else if(!o)phaseVue=-1;
-  if(!playing){partition(window.cine&&cine?.fin?'fin':null);ambiance('');return}
+  if(!playing){partition(window.cine&&cine?.fin?'fin':document.querySelector('#mu:not([hidden])')?'romance':null);ambiance('');return}
   const s=etape();let m=null,pluie=false;
   if(cine?.mood){m=cine.mood;pluie=cine.pluie}
   else if(s){if(o&&(o.met||o.titan))m='boss';

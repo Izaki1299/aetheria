@@ -31,12 +31,12 @@ const I={
  taiko(m,a,i,t,d){if(i%4===0)tambour(t,.5,140);if(i%8===6||i%16===11)tambour(t,.3,190);
    if(i%8===0)a.forEach(n=>{son(note(n),t,d*8,.03,'sawtooth',d*2);son(note(n+12)*1.006,t,d*8,.014,'sawtooth',d*3)});if(m!=null)son(note(m),t,d*1.6,.05,'square',.02)}};
 window.partition=nom=>{window.partitionNom=nom;
-  if(!nom||look.music||!window.AC){if(actif&&bus){const b=bus;b.gain.linearRampToValueAtTime(0,AC.currentTime+.6);setTimeout(()=>b.disconnect(),900)}actif=null;bus=null;return}
+  if(!nom||look.music||(typeof AC==='undefined'||!AC)){if(actif&&bus){const b=bus;b.gain.linearRampToValueAtTime(0,AC.currentTime+.6);setTimeout(()=>b.disconnect(),900)}actif=null;bus=null;return}
   if(actif===nom)return;
   if(bus){const b=bus;b.gain.linearRampToValueAtTime(0,AC.currentTime+.6);setTimeout(()=>b.disconnect(),900)}
   bus=AC.createGain();bus.gain.value=0;bus.gain.linearRampToValueAtTime(.75,AC.currentTime+1);bus.connect(AC.destination);actif=nom;pas=0;quand=AC.currentTime+.05};
 /* coup de cloche isolé */
-window.sonCloche=()=>{if(!window.AC||look.fx)return;const t=AC.currentTime,avant=bus;bus=AC.createGain();bus.gain.value=.9;bus.connect(AC.destination);
+window.sonCloche=()=>{if((typeof AC==='undefined'||!AC)||look.fx)return;const t=AC.currentTime,avant=bus;bus=AC.createGain();bus.gain.value=.9;bus.connect(AC.destination);
   for(const[r,v]of[[1,.25],[2.01,.12],[2.76,.08],[5.4,.03]])son(146*r,t,5/Math.sqrt(r),v,'sine');bus=avant};
 setInterval(()=>{if(!actif||!bus||look.music||document.hidden){if(actif&&look.music)window.partition(null);return}
   const p=P[actif];if(quand<AC.currentTime)quand=AC.currentTime+.05;
