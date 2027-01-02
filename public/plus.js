@@ -88,7 +88,7 @@ setInterval(()=>{for(const o of slimes){const src=perso[o.type];if(!src||o.model
 const son=new Audio();son.loop=true;son.volume=.4;son.addEventListener('pause',()=>{if(!look.music&&!document.hidden)son.play().catch(()=>{})});son.addEventListener('ended',()=>{son.currentTime=0;son.play().catch(()=>{})});let cour=0,resto=false,combat=false,victoire=0;
 const ent=window.entrerResto;if(ent)window.entrerResto=cb=>{resto=true;ent(()=>{resto=false;cb&&cb()})};
 const lieux=[[-500,-338,8],[500,-278,16],[-488,378,9],[488,333,17],[-420,-60,14]];
-setInterval(()=>{if(look.music||document.getElementById('maya-cinema')?.hidden===false){son.pause();return}if(AC&&musicBus)musicBus.gain.value=0;const p=hero.position,now=Date.now();
+setInterval(()=>{if(look.music||window.partitionNom||document.getElementById('maya-cinema')?.hidden===false){son.pause();return}if(AC&&musicBus)musicBus.gain.value=0;const p=hero.position,now=Date.now();
  const c=playing&&slimes.some(o=>!o.dead&&Math.hypot(o.x-p.x,o.z-p.z)<14);if(combat&&!c&&!resto)victoire=now+8000;combat=c;
  const l=lieux.find(([x,z])=>Math.hypot(p.x-x,p.z-z)<130),k=CAST.kori?CAST.kori.g.position:hero.position;
  const ville=abri(p.x,p.z);

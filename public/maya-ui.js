@@ -75,13 +75,17 @@ E.persos=()=>{enTete('Personnages');const c=el('div','corps',racine),z=el('div',
   const p=el('div','panneau',f);el('h2','',p,n+' '+'♥'.repeat(Math.min(5,Math.max(0,mem.aff[choisi]||0))));if(age)el('small','',p,age+' ans');el('p','',p,court);
   const connu=story.a>=6;if(onglet==='plus')el('p','',p,connu?long:'Continue l’histoire pour en savoir plus.');
   else bouton(p,'Voir plus',()=>{onglet='plus';dessiner()},'or');
+  const suivant=window.ROMANCES[choisi]&&window.lienSuivant(choisi);if(suivant)bouton(p,'♡ '+suivant.nom,()=>{fermer();jouerLien(choisi)},'or');
   if(window.ROMANCES[choisi]&&window.rdvPossible(choisi))bouton(p,'♥ Rendez-vous',()=>{fermer();jouerRdv(choisi)},'or');
   pied('Choisis un personnage.')};
 E.inv=()=>{enTete('Inventaire',true);const c=el('div','corps',racine),z=el('div','zone panneau',c);
-  onglets(z,[['tout','Tout'],['objets','Objets'],['equip','Équipement'],['tenues','Tenues'],['ressources','Ressources']],onglet,k=>{onglet=k;choisi=null;dessiner()});
+  onglets(z,[['tout','Tout'],['objets','Objets'],['equip','Équipement'],['tenues','Tenues'],['ressources','Ressources'],['photos','Photos']],onglet,k=>{onglet=k;choisi=null;dessiner()});
   const liste=[];for(const[k,[ic,n,d,cat]]of Object.entries(OBJETS)){const q=k==='coins'?save.coins:k==='points'?save.pts:mem.obj[k]||0;if(q)liste.push({id:k,ic,n,d,cat,q,action:k==='potion'?['Utiliser',()=>{mem.obj.potion--;hp=Math.min(maxHp(),hp+60);garder();say('+60 PV')}]:null})}
   for(const i of save.weapons)liste.push({id:'a'+i,ic:WEAPONS[i].color?'🪄':'⚔️',n:WEAPONS[i].n,d:`Dégâts ${WEAPONS[i].dmg}`,cat:'equip',q:'',action:look.weapon===i?null:['Équiper',()=>{look.weapon=i;apply()}]});
   for(const i of save.skins)liste.push({id:'t'+i,ic:'👘',n:SKINS[i].n,d:SKINS[i].d,cat:'tenues',q:'',action:look.skin===i?null:['Équiper',()=>equiper(i)]});
+  if(onglet==='photos'){const g=el('div','defile',z),l=mem.album||[];g.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;align-content:start';
+    for(const ph of l){const d=el('div','',g);const i=el('img','',d);i.src=ph.url;i.style.cssText='width:100%;border:4px solid #fff';el('small','',d,ph.n)}
+    if(!l.length)el('p','',g,'Aucune photo. Touche 📷 pendant le jeu.');return pied('Tes souvenirs, en images.')}
   const vus=liste.filter(o=>onglet==='tout'||o.cat===onglet),g=el('div','grille defile',z),f=el('div','fiche panneau',c);
   const sel=vus.find(o=>o.id===choisi)||vus[0];
   for(const o of vus){const b=bouton(g,o.ic,()=>{choisi=o.id;dessiner()},'item'+(o===sel?' on':''));b.title=o.n;el('small','',b,String(o.q))}
@@ -113,6 +117,7 @@ E.quetes=()=>{enTete('Quêtes');const c=el('div','corps',racine);if(info){onglet
   const l=[];ACTS.forEach((a,i)=>{const fait=i<story.a,ici=i===story.a;if(fait||ici)l.push({cat:'principales',id:'p'+i,n:`${a.t} — ${a.n}`,d:a.resume,etat:fait?'✔ Terminé':'En cours',rec:'3 pétales, 1 thé, 150 éclats',btn:ici?['Suivre la quête',()=>{fermer();if(!story.on||!playing)storyStart(false);const t=questAt();if(t){hero.position.set(t[0],H(t[0],t[1]+12),t[1]+12);yaw=Math.PI;job=-1;gx=1e9;ready=false}}]:null})});
   for(const[k,[n,d,li,gain]]of Object.entries(window.ANNEXES)){const e=mem.quete[k]||0;l.push({cat:'secondaires',id:k,n,d,etat:e===2?'✔ Terminée':e?'En cours':'Disponible',rec:`${gain} éclats, 1 pétale`,btn:e===2?null:['Suivre la quête',()=>{mem.quete[k]=1;garder();fermer();allerA(li)}]})}
   for(const k of Object.keys(window.ROMANCES))if(window.rdvPossible(k))l.push({cat:'evenements',id:'r'+k,n:`♥ Rendez-vous avec ${PERSOS[k][0]}`,d:'Un moment à deux.',etat:'Disponible',rec:'Un souvenir',btn:['Commencer',()=>{fermer();jouerRdv(k)}]});
+  for(const k of Object.keys(window.LIENS)){const c=window.lienSuivant(k);if(c)l.push({cat:'evenements',id:'l'+k,n:`♡ ${PERSOS[k][0]} — ${c.nom}`,d:'Un moment à passer ensemble, avant le rendez-vous.',etat:`Étape ${c.i+1} / 4`,rec:'De l’affinité',btn:['Y aller',()=>{fermer();jouerLien(k)}]})}
   const fete=mem.f.fete;l.push({cat:'evenements',id:'fete',n:'Le festival des Cerisiers',d:'Rapporte 10 pétales au parc.',etat:fete?'✔ Terminé':`${mem.obj.petale||0} / 10 pétales`,rec:'500 éclats',btn:!fete&&(mem.obj.petale||0)>=10?['Offrir les pétales',()=>{mem.obj.petale-=10;mem.f.fete=1;reward(5,500);garder();dessiner()}]:null});
   const vus=l.filter(q=>onglet==='tout'||q.cat===onglet),sel=vus.find(q=>q.id===choisi)||vus.find(q=>q.etat==='En cours')||vus[0],d=el('div','defile',z),f=el('div','fiche panneau',c);
   for(const q of vus){const b=bouton(d,'',()=>{choisi=q.id;dessiner()},q===sel?'on':'');b.style.cssText='display:block;width:100%;text-align:left;margin-bottom:6px';el('div','',b,'◆ '+q.n);el('small','',b,q.etat)}

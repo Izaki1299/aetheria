@@ -5,13 +5,19 @@
 (()=>{
 const S=(lieu,...l)=>({t:'scene',lieu,l}),C=(txt,...list)=>({t:'combat',txt,list}),
  B=(name,title,model,lieu,hp,attacks,color,intro,last)=>({t:'boss',name,title,model,lieu,hp,attacks,color,intro,last}),
+ P=(lieu,txt,...cibles)=>({t:'photo',lieu,txt,cibles}),F=(...plans)=>({t:'cine',plans}),
+ M=(st,o)=>Object.assign(st,o),
  Q=(...c)=>({c}),SI=(si,l,sinon=[])=>({si,l,sinon});
 window.HISTOIRE=[
 {t:'Prologue',n:'Un jour comme les autres',resume:'Un printemps paisible à Hoshimi. Une lettre arrive.',steps:[
  S('maison','*|Hoshimi, au bord du lac. 7 h 12. Trois bols sont posés sur la table.','E|Trois bols. Pourquoi j’en sors toujours trois ?','H|Parce que tu espères que je me lève deux fois.','E|Kori a mangé ici hier. Il a laissé ça.','H|Une cuillère tordue. Il a encore « cuisiné ».','E|Il m’a demandé si tu montais à la colline cette année. Pour le festival.','H|C’est dans un mois.','E|Il avait l’air de compter les jours.'),
- S('gare','*|Rue de la gare. Lyséa cadre le monde avec ses doigts. L’horloge avance d’une seconde, puis recule.','A|Toi. Tu me dois une photo de l’équipe de kendo.','H|Bonjour à toi aussi.','A|Vendredi. Sois à l’heure. Tu ne l’es jamais.','H|On s’est vues deux fois.','A|… Deux. Oui.'),
+ P('gare','Photographie la rue de la gare',['le gardien de pierre du marchand','modele:models/maya/komainu.glb',-7,-2],['l’étudiante qui attend le bus','etudiante',8,1],['la lanterne arrêtée','modele:models/maya/stone_lantern.glb',1,-10]),
+ S('gare','*|Rue de la gare. Lyséa cadre le monde avec ses doigts. La lumière de la lanterne s’éteint, se rallume, s’éteint à l’envers.','A|Toi. Tu me dois une photo de l’équipe de kendo.','H|Bonjour à toi aussi.','A|Vendredi. Sois à l’heure. Tu ne l’es jamais.','H|On s’est vues deux fois.','A|… Deux. Oui.'),
  S('cafe','K|J’ai fait des pancakes.','H|Ils sont noirs.','K|Ils sont très faits.',Q(['J’en prends un quand même','kori+2,pancake',['K|Tu n’es pas obligée.','H|Je sais. C’est ça qui compte.']],['Je tiens à la vie','kori+1',['K|Sage décision.','*|Il rit, mais regarde longtemps l’assiette.']]),'H|Tu fais quoi le 14 ? C’est ton anniversaire.','*|Kori se frotte la nuque.','K|C’est le 14 ?'),
- S('maison','*|18 h 40. Une enveloppe sans timbre. L’écriture est celle de Lyséa.','H|« Ne le laisse pas sonner. Il te dira que tout va bien. Regarde sa nuque. »','E|Tu es toute pâle.','H|Tu as déjà vu cette lettre ?','*|Elya répond trop vite.','E|Non.','*|Au sanctuaire, une cloche que personne ne touche sonne une fois. Les passants s’arrêtent une seconde. Pas Lyséa.','K|Septième fois. Cette fois, je te garde.')]},
+ S('maison','*|18 h 40. Une enveloppe sans timbre. L’écriture est celle de Lyséa.','H|« Ne le laisse pas sonner. Il te dira que tout va bien. Regarde sa nuque. »','E|Tu es toute pâle.','H|Tu as déjà vu cette lettre ?','*|Elya répond trop vite.','E|Non.' ),
+ F({l:'parc',vue:'large',d:5,txt:'La ville au crépuscule.'},{l:'sanctuaire',vue:'contre',d:4.5,cloche:1,txt:'Une cloche que personne ne touche sonne une fois.'},
+  {l:'gare',vue:'orbite',d:4.5,qui:'etudiante',txt:'Tous les passants s’arrêtent une seconde. Pas Lyséa.'},{l:'toit',vue:'contre',d:4,qui:'kori',txt:'Sur la colline, Kori lève les yeux vers elle.'},
+  {l:'toit',vue:'recul',d:5,qui:'kori',txt:'Kori : « Septième fois. Cette fois, je te garde. »',voix:'kori'},{l:'toit',vue:'recul',d:2,noir:1})]},
 
 {t:'Acte I',n:'Les jours que l’on voulait garder',resume:'Photos, kendo, café. Puis une ombre attaque l’entraînement.',steps:[
  S('academie','N|La photographe. Le tableau d’exposition est vide, et c’est vendredi.','H|Il me reste toute la journée.','N|Il te reste toujours toute la journée. C’est curieux.','E|J’ai apporté ton déjeuner. Tu allais l’oublier.','H|Comment tu le savais ?','E|Je ne sais pas. Je le savais.'),
@@ -23,13 +29,16 @@ window.HISTOIRE=[
 
 {t:'Acte II',n:'Les secrets derrière les sourires',resume:'Trois témoignages qui se contredisent. Un concert sous la pluie.',steps:[
  S('bibliotheque','N|Chronique de Hoshimi. Sept printemps identiques. Le greffier recopie les mêmes phrases.','H|Une faute de copie ?','N|Sept fois la même tache d’encre ?','N|Il manque une page. Quelqu’un l’a découpée très proprement.','H|Nyx, pourquoi tu dors le jour ?','N|Parce que la nuit, j’entends sonner.'),
+ S('gare','*|Premier témoignage : le marchand. « La cloche a sonné hier soir. »','H|Vous en êtes sûr ?','*|« Sûr. Il pleuvait. » Il n’a pas plu depuis dix jours.'),
+ S('port','*|Deuxième témoignage : un pêcheur. « La cloche ? Elle n’a pas sonné depuis ma naissance. »','*|Troisième témoignage, au café : « Elle sonne tous les soirs, et tous les soirs c’est la première fois. »','N|Trois témoins, trois histoires. Et aucun ne ment.'),
  S('port','R|La colline est instable. Si on ne la rase pas avant le festival, elle tombera sur les stands.','H|C’est l’endroit le plus beau de la ville.','R|C’est aussi douze degrés de pente sur de l’argile. J’ai les chiffres. Personne ne les lit.',Q(['Montrez-moi vos chiffres','rhea+2,crue',['R|… Vraiment ?','*|Elle tapote sa montre, puis déplie ses plans.','R|Trois capteurs bougent toujours le même soir.']],['La colline reste','colline',['R|On en reparlera quand il sera trop tard.']])),
- S('parc','*|Le concert d’Ondine. La pluie commence.','O|Je vais essayer la fin. Même fausse.','K|Lyséa, rentrons.','H|Tu as peur d’une chanson ?','K|J’ai peur de ce qu’elle réveille.'),
+ M(S('parc','*|Le concert d’Ondine. La pluie commence.','O|Je vais essayer la fin. Même fausse.','K|Lyséa, rentrons.','H|Tu as peur d’une chanson ?','K|J’ai peur de ce qu’elle réveille.'),{pluie:1}),
  C('Protège le public',['follet',10,0],['follet',-10,2],['slime',4,12],['slime',-4,-12],['fee',0,-9]),
  B('La Foule sans visage','Ceux qu’on a oubliés','fee','parc',140,['volley','spiral'],0xc070ff,['CHANTE ENCORE… CHANTE LE MÊME…','SI LA CHANSON FINIT, NOUS FINISSONS !'],'…merci pour la fin…'),
  S('parc','*|Ondine chante un couplet qu’elle n’a jamais écrit.','O|« Et si juin ne vient pas, garde au moins mon nom. »','O|Je n’ai pas écrit ça. Je l’ai entendu. Par ma propre voix.','A|Cette mélodie… Je l’ai fredonnée à l’hôpital. Je ne sais plus pourquoi j’y étais.')]},
 
 {t:'Acte III',n:'Ce que le passé a laissé derrière lui',resume:'La cicatrice de Kaëla. Son frère disparu pendant une nuit.',steps:[
+ S('hopital','*|L’hôpital de Hoshimi. Le dossier de Kaëla porte trois admissions, toutes datées du même printemps.','A|Même blessure. Même bras. Trois fois.','H|Et personne n’a rien remarqué ?','*|L’infirmière classe le dossier sans le lire. Elle l’a sans doute déjà fait.'),
  S('dojo','A|Regarde ce bras. Une coupure de dix centimètres. Aucun souvenir.','H|On va chercher.','A|On ne cherche rien. Mon frère n’est pas rentré cette nuit, c’est tout ce qui compte.','A|Il est parti vers la forêt.',Q(['Appeler les autres','groupe,kaela+1',['A|Je n’ai besoin de personne.','H|Lui, si.','*|Kaëla serre son ruban et hoche la tête.']],['Partir seules, toutes les deux','kaela+2,seules',['A|Tu marches derrière.','H|Je marche à côté.']])),
  C('Traverse la forêt',['champi',8,8],['champi',-8,6],['diablotin',0,12],['loup',10,-8]),
  S('foret','A|Il n’est pas là. Mais ses traces s’arrêtent au milieu du sentier.','H|Comme s’il avait sauté un jour.',SI('groupe',['N|Il n’a pas disparu. Il est resté dans hier.','O|Je l’entends. Il appelle sa sœur.'],['*|Personne d’autre ne vient. Kaëla appelle longtemps, seule.']),'A|Ça y est. Je me souviens. Le printemps d’avant, je me suis battue contre la cloche. Et j’ai perdu.'),
@@ -46,13 +55,17 @@ window.HISTOIRE=[
 
 {t:'Acte V',n:'Les vérités que personne ne voulait entendre',resume:'Un piège au sanctuaire. Celui qui sonne se montre.',steps:[
  S('bibliotheque','N|On laisse la cloche sans surveillance, du moins en apparence.','A|Et quand il vient ?','H|On écoute.','E|Lyséa… n’y va pas. Je ne sais pas pourquoi. J’ai mal rien que d’y penser.'),
- S('sanctuaire','*|Pluie. Une silhouette pose la main sur la corde.','H|Kori.','K|Tu devais dormir.','H|Depuis quand ?','K|Sept printemps.',Q(['L’écouter','ecoute,kori+3',['K|La première fois, la colline a cédé le soir du festival.']],['Le frapper','colere,kori-1',['*|Il encaisse sans lever la main.','K|Tu as le droit. Écoute quand même.']],['Partir','fuite,kori-2',['K|Tu étais sous la terre quand je t’ai trouvée.','*|Lyséa s’arrête.']])),
+ M(S('sanctuaire','*|Pluie. Une silhouette pose la main sur la corde.','H|Kori.','K|Tu devais dormir.','H|Depuis quand ?','K|Sept printemps.',Q(['L’écouter','ecoute,kori+3',['K|La première fois, la colline a cédé le soir du festival.']],['Le frapper','colere,kori-1',['*|Il encaisse sans lever la main.','K|Tu as le droit. Écoute quand même.']],['Partir','fuite,kori-2',['K|Tu étais sous la terre quand je t’ai trouvée.','*|Lyséa s’arrête.']])),{pluie:1}),
  B('Kori, le sonneur','Il ne veut pas gagner, il veut que tu restes','wraith','sanctuaire',170,['volley','wave','spiral'],0x9a6aff,['JE NE PEUX PAS TE PERDRE ENCORE.','ALORS DÉTESTE-MOI, MAIS VIS !'],'…je suis si fatigué…'),
  S('sanctuaire','K|Tu es morte, Lyséa. Le premier printemps. J’ai sonné la cloche et le mois a recommencé.','K|À chaque fois, je paie avec un souvenir. Je ne sais plus le nom de ma mère.','H|Et ton anniversaire.','K|Ça aussi.','*|Derrière eux, la main d’Elya devient transparente.','E|Ah. C’est donc ça que je suis.')]},
 
 {t:'Acte VI',n:'Le prix de nos choix',resume:'Le groupe éclate. Noctharion dévore le port.',steps:[
  S('maison','E|Je suis ta mémoire. Celle que tu as perdue la première fois. Si tu la reprends, je m’arrête.','H|Tu as un prénom. Tu détestes le céleri. Ce n’est pas à moi, ça.','E|Non. Le céleri, c’est à moi.',Q(['Tu existes. On trouvera un autre moyen','elya+3,verite',['*|Elya pleure en mettant la table. Deux bols, puis trois.']],['Je ne sais pas quoi te dire','elya+1',['E|Alors reste un peu. Ça suffit.']])),
  S('port','R|Les capteurs sont formels. La colline cède dans trois jours.',SI('crue',['R|Tu m’as crue avant la preuve. J’ai déjà commandé les barrières.','H|Alors on évacue, on ne rase pas.'],['R|Vous auriez dû m’écouter. Je vais faire ce que je peux.','H|Maintenant, je vous écoute.','R|… Mieux vaut tard. Aide-moi à porter les barrières.'])),
+ S('toit',SI('colere',['*|Le toit. Kori ne se retourne pas.','H|J’ai frappé. Je ne regrette pas d’avoir eu mal. Je regrette de ne pas être restée.','K|Tu reviens toujours. C’est ce qui m’a perdu.']),
+  SI('fuite',['*|Le toit. Kori range ses affaires.','H|Finis ta phrase.','K|Quelle phrase ?','H|Celle que je n’ai pas attendue.']),
+  SI('secret',['*|Lyséa pose la lettre entre eux.','H|Je te l’ai cachée. Toi, tu m’as caché sept ans. On arrête tous les deux.']),
+  '*|Le groupe se retrouve un à un. Personne n’est indemne. Personne n’est seul.'),
  S('port','A|Je viens. Mais pas pour Kori.',SI('colere',['O|Tu l’as frappé. Il ne se relève pas, dans sa tête.','H|J’irai le chercher.']),SI('fuite',['N|Tu es partie au milieu de sa phrase. Il pense que c’est fini.','H|Ça ne l’est pas.']),'*|La mer devient noire. Une forme immense boit les lumières du port.','T|TANT DE JOURS… RENDEZ-LES… OU PRENEZ-LES TOUS.'),
  C('Défends le port avec les autres',['magma',10,8],['serpent',-10,8],['meduse',0,13],['loup',9,-9],['diablotin',-9,-9]),
  B('La marée des jours','Noctharion, première ombre','magma','port',230,['meteor','wave','volley','spiral'],0xff5a10,['JE PORTE CHAQUE MATIN QUE VOUS AVEZ REFUSÉ.','IL NE ME RESTE PLUS DE PLACE !'],'…aidez-moi…'),
@@ -67,11 +80,33 @@ window.HISTOIRE=[
 
 {t:'Acte VIII',n:'Ce qu’il reste de nous',resume:'Le festival des lanternes. La colline. La cloche.',steps:[
  S('parc','E|Les lanternes sont prêtes. J’ai compté les bols. Autant que de gens.','R|Évacuation à vingt heures. Personne sur la pente.','A|Je tiens le chemin.','O|Je chante pour qu’ils suivent.','N|Je lis la formule à l’envers quand tu me le dis.','H|Et toi ?','K|Je reste à côté. Pas devant.'),
+ S('parc',SI('marche',['*|Les marchands ferment leurs stands pour porter les barrières. « Vous êtes venue chez nous en premier. »']),SI('hopital',['*|Les infirmières arrivent avec des brancards. « Au cas où. Vous ne nous avez pas oubliés. »']),SI('port_dabord',['*|Les pêcheurs éclairent la pente depuis le lac. « On vous doit bien ça. »']),'E|Tout le monde est là. Même ceux qui ne savent pas pourquoi.'),
  C('Évacue la colline',['magma',10,6],['yeti',-10,6],['salamandre',8,-10],['loup',-8,-10],['diablotin',0,14]),
  {t:'final',intro:['UN DERNIER SOIR. VOULEZ-VOUS LE GARDER ?','ALORS ARRACHEZ-MOI CHAQUE JOUR, UN PAR UN !','JE N’EN PEUX PLUS… FINISSEZ… OU RESTEZ !'],last:'…c’est léger… un jour qui finit…'},
  {t:'fin'}]}
 ];
 /* rendez-vous et confessions : un par personnage, débloqués par les choix */
+window.LIENS={
+ kori:[[1,'cafe',['*|Fermeture du café. Kori essuie la même tasse depuis cinq minutes.',Q(['Essuyer avec lui','kori+1',['K|Tu n’as pas à faire ça.','H|Toi non plus. C’est déjà sec.']],['Le regarder faire','kori+1',['K|Quoi ?','H|Rien. J’enregistre.']])]],
+  [2,'toit',['K|Si tu oubliais quelque chose d’important, tu voudrais le savoir ?',Q(['Oui, même si ça fait mal','kori+1,verite_voulue',['*|Il hoche la tête, longtemps.']],['Ça dépend de qui me le dit','kori+1',['K|… C’est juste.']])]],
+  [3,'maison',['*|Kori s’est endormi sur le canapé. Il murmure le prénom de Lyséa, puis « pardon ».','H|Kori ?','K|J’ai dit quelque chose ?',Q(['Faire comme si de rien n’était','kori+1',['K|Tant mieux. Je dis n’importe quoi en dormant.']],['Lui répéter','kori+1',['*|Il rougit, puis blêmit. Dans cet ordre.']])]],
+  [5,'sanctuaire',['H|Tu décides tout à ma place.','K|Parce que quand tu décides, tu montes sur la colline.','H|C’est ma colline aussi.',Q(['Rester fâchée ce soir','kori+0',['K|D’accord. Je préfère ta colère à ton absence.']],['Lui prendre la main','kori+2',['*|Il ne la lâche pas, même pour répondre.']])]]],
+ kaela:[[1,'dojo',['A|Tu tiens ton sabre comme un appareil photo.','H|C’est un compliment ?','A|Non. Donne tes mains.','*|Elle corrige la prise, doigt par doigt.','A|… Là. Ne souris pas.']],
+  [2,'port',['A|Mon frère croit que je n’ai jamais peur.',Q(['Et c’est faux','kaela+1',['A|Répète-le et je te jette à l’eau.','A|… Oui. C’est faux.']],['Laisse-le croire encore un peu','kaela+1',['A|C’est ce que je fais depuis dix ans.']])]],
+  [3,'gare',['*|Un élève demande à Kaëla si Lyséa est sa petite amie.','A|QUOI ? Elle est… la photographe.',Q(['« Seulement la photographe ? »','kaela+2',['*|Kaëla s’éloigne très vite dans la mauvaise direction.']],['Confirmer calmement','kaela+1',['A|Voilà. Merci. Voilà.']])]],
+  [4,'dojo',['H|Tu t’es encore battue seule.','A|Pour que personne d’autre ne saigne.','H|Et qui te ramène ?','A|Je rentre toute seule.',Q(['« Plus maintenant. »','kaela+2',['*|Elle ne répond pas. Elle ne dit pas non.']],['Partir sans répondre','kaela+0',['A|Attends. … S’il te plaît.']])]]],
+ ondine:[[1,'parc',['O|Écoute. Les cerisiers ont une note. Un fa, je crois.','H|Les arbres ne chantent pas.','O|Pas quand on leur coupe la parole.']],
+  [2,'gare',['O|Quand je chante, j’entends quelqu’un qui chante avec moi. C’est moi, en plus triste.',Q(['La croire','ondine+2',['O|Personne ne dit « je te crois » aussi vite.']],['Proposer une explication','ondine+1',['O|Garde-la. Les explications me donnent froid.']])]],
+  [3,'cafe',['*|Ondine chante sans s’en rendre compte une chanson qui parle d’une photographe.','K|C’est qui, la photographe ?','O|Personne ! Une photographe. Générale.']],
+  [4,'port',['O|Si je finis la chanson, le printemps finit avec.','H|Alors finis-la.','O|Tu veux que ça s’arrête ?',Q(['Je veux la suite, avec toi','ondine+2',['O|… La suite. Je n’y avais jamais pensé.']],['Je veux que tu sois libre','ondine+1',['O|C’est gentil. C’est loin aussi.']])]]],
+ nyx:[[1,'bibliotheque',['N|Tu parles à voix haute. Dans une bibliothèque.','H|Il n’y a personne.','N|Il y a moi. C’est pire.','*|Elle pousse tout de même une chaise.']],
+  [2,'toit',['N|Je dors le jour parce que la nuit, la cloche appelle les gens de ma famille.',Q(['Rester éveillée avec elle','nyx+2',['N|Tu vas détester demain.','H|S’il arrive.']],['Lui demander si elle a peur','nyx+1',['N|Question stupide. … Oui.']])]],
+  [3,'gare',['*|Nyx s’est endormie debout contre Lyséa, dans le bus.','N|Tu n’as rien vu.','H|J’ai une photo.','N|Tu as eu une vie. Elle vient de finir.']],
+  [4,'bibliotheque',['H|Tu en sais plus que tu ne dis.','N|Évidemment. Ça protège.','H|Ça isole.',Q(['Exiger la vérité','nyx+0',['N|Et voilà. Tu es venue chercher quelque chose.']],['Attendre qu’elle soit prête','nyx+2',['N|… C’est très agaçant, quelqu’un qui attend.']])]]],
+ rhea:[[1,'port',['R|Vous photographiez la colline. Vous pourriez photographier les fissures ?',Q(['Les photographier toutes','rhea+2',['R|Quarante-trois clichés. Datés. Personne ne m’avait jamais autant aidée.']],['Seulement les plus jolies','rhea+0',['R|Une fissure n’a pas de profil flatteur.']])]],
+  [2,'cafe',['R|J’avais onze ans quand un mur est tombé sur notre jardin. Le dossier disait « sans danger ».','H|C’est pour ça, les chiffres.','R|C’est pour ça.']],
+  [3,'parc',['*|Rhéa essaie un yukata et se prend les pieds dedans.','R|Douze degrés de pente et c’est un vêtement qui me fait tomber.','H|Je ne dirai rien.','R|Vous venez de prendre une photo.']],
+  [4,'plage',['R|Après le festival, la mairie rase la colline. J’ai signé.','H|Tu as signé sans me le dire.','R|Je fais mon travail.',Q(['Chercher une autre solution ensemble','rhea+2,crue',['R|Des ancrages et un drainage. Plus long, plus cher… possible.']],['Lui dire qu’elle a tort','rhea+0',['R|Apportez-moi des chiffres, pas des souvenirs.']])]]]};
 window.ROMANCES={
  kori:{lieu:'toit',apres:6,l:['*|Le toit, sous la pluie.','K|Sept printemps à te mentir.','H|Je ne dis pas que ça va. Je dis que je reste.','K|Pourquoi ?','H|Parce que cette fois, tu me le demandes au lieu de décider pour moi.','*|Il pose son front contre le sien.','K|Je t’aime. J’aimerais m’en souvenir demain.'],oui:'Lui pardonner sans excuser le mensonge'},
  kaela:{lieu:'dojo',apres:4,l:['*|Duel au lever du soleil. Lyséa perd en huit secondes.','A|Fin.','H|Encore.','*|Elle perd encore. Et revient encore.','A|Tu es vraiment revenue.','A|Je passe ma vie à protéger les gens. Personne n’était jamais revenu juste pour être avec moi.','H|Maintenant, si.'],oui:'Rester à ses côtés'},
