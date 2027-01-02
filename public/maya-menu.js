@@ -23,8 +23,9 @@ ${S}.s-titre button.monde{left:28%}${S}.s-titre button.neuf{left:52%}${S}.s-titr
 [[5,31.5],[18.1,31.5],[31.2,31.5],[44.3,31.5],[5,62.7],[18.1,62.7],[31.2,62.7],[44.3,62.7]].forEach(([x,y],i)=>r+=box(`.s-persos .carte:nth-of-type(${i+1})`,x,y,12,28.8));
 r+=box('.s-persos .fiche',68,45,30,48)+box('.s-persos .fiche.autre',62,3,36,90);
 r+=box('.s-inv .zone',4.5,27.5,50.5,63)+box('.s-inv .corps>.fiche',56.8,27.5,19.5,61);
-r+=box('.s-shop .zone',5.8,26,53.5,66)+box('.s-shop .corps>.fiche',64.5,63,26,29)+`${S}.s-shop .fiche .art{display:none}`;
-r+=box('.s-quetes .zone',3.5,28,57,63)+box('.s-quetes .corps>.fiche',63.8,24,26,66);
+r+=box('.s-shop .zone',5.8,26,53.5,66)+box('.s-shop .corps>.fiche',64,61,33,33)+`${S}.s-shop .fiche .art{display:none}`;
+r+=box('.s-quetes .zone',3.5,28,57,63)+box('.s-quetes .corps>.fiche',63.5,21.5,31.5,70);
+r+=`${S}.s-persos .fiche .panneau,${S}.s-shop .fiche .panneau{background:#2a1450}`;
 css.textContent=r;document.head.append(css);
 const IMG={titre:'menu_titre.gif',persos:'menu_persos.jpg',inv:'menu_inv.jpg',shop:'menu_shop.jpg',quetes:'menu_quetes.jpg'};
 const NOMS={Personnages:'persos',Inventaire:'inv',Boutique:'shop','Quêtes':'quetes'};
