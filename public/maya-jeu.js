@@ -32,10 +32,11 @@ function acteur(role){const[f,poil,habit]=ROLES[role],g=new THREE.Group(),a={g,o
       const t=x=>{const c=x.clone();if(poil&&/HAIR/i.test(x.name))c.color.set(poil);else if(habit&&/CLOTH/i.test(x.name))c.color.set(habit);return c};
       n.material=Array.isArray(n.material)?n.material.map(t):t(n.material)});
     const b=new THREE.Box3().setFromObject(m),k=(role==='kori'||role==='noctharion'?2.45:2.25)/(b.max.y-b.min.y);
-    m.scale.setScalar(k);m.position.y=-b.min.y*k;if(f!=='meiko')m.rotation.y=Math.PI;g.add(m);animer(a,0,false)});
+    m.scale.setScalar(k);m.position.y=-b.min.y*k;if(f!=='meiko')m.rotation.y=Math.PI;g.add(m);a.face=window.visage?.(m);animer(a,0,false)});
   return a}
 function animer(a,t,parle){const o=a.os,s=t+a.t;for(const[c,sg]of[['L',1],['R',-1]]){if(o[c+'UpperArm'])o[c+'UpperArm'].rotation.set(parle&&c==='R'?-.35-Math.sin(s*2.4)*.18:0,0,sg*(1.32+Math.sin(s*1.4)*.02));
     if(o[c+'LowerArm'])o[c+'LowerArm'].rotation.y=-sg*(parle&&c==='R'?1.1:.18)}
+  a.face?.maj(t,parle,a.emotion||0);
   if(o.Head)o.Head.rotation.set(parle?Math.sin(s*5)*.04:0,0,Math.sin(s*.9)*.05);if(o.Spine)o.Spine.rotation.x=Math.sin(s*1.6)*.015}
 /* préchargement, pour que les personnages soient là dès la première réplique */
 setTimeout(()=>{for(const[f]of Object.values(ROLES))charger(f)},3000);
